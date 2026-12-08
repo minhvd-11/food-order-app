@@ -9,6 +9,19 @@ export function orderDay(value: Date | string | number = new Date()) {
   );
 }
 
+// Half-open [start, end) range of a calendar year, matching the day keys above
+export function orderYearRange(year: number) {
+  return {
+    start: new Date(Date.UTC(year, 0, 1)),
+    end: new Date(Date.UTC(year + 1, 0, 1)),
+  };
+}
+
+// "yyyy-MM-dd" of a day key, read in UTC so the server's time zone never shifts it
+export function orderDateKey(value: Date | string | number) {
+  return new Date(value).toISOString().slice(0, 10);
+}
+
 // First and last moment of a "yyyy-MM" month, matching the day keys above
 export function orderMonthRange(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
