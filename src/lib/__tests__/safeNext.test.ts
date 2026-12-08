@@ -5,6 +5,7 @@ describe("safeNextPath", () => {
   it("keeps paths on this site", () => {
     expect(safeNextPath("/recap/2026")).toBe("/recap/2026");
     expect(safeNextPath("/orders?groupBy=user")).toBe("/orders?groupBy=user");
+    expect(safeNextPath("/recap/2026#closing")).toBe("/recap/2026#closing");
   });
 
   it("falls back to the home page for anything else", () => {
@@ -16,6 +17,10 @@ describe("safeNextPath", () => {
       "https://evil.example",
       "//evil.example",
       "/\\evil.example",
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/\r\n//evil.example",
+      "\t//evil.example",
     ]) {
       expect(safeNextPath(bad)).toBe("/");
     }

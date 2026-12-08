@@ -38,6 +38,12 @@ export async function POST(req: Request) {
   const email = await adminEmail();
   if (!email) return forbidden();
 
+  // Only our own fetch sends JSON; a cross-site form cannot set this header.
+  // SameSite=Lax session cookies already block that case; this is a second lock.
+  if (!req.headers.get("content-type")?.includes("application/json")) {
+    return NextResponse.json({ message: "Yêu cầu không hợp lệ" }, { status: 415 });
+  }
+
   const { guestId, targetId } = (await req.json().catch(() => ({}))) as {
     guestId?: unknown;
     targetId?: unknown;

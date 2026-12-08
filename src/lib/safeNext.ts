@@ -1,11 +1,20 @@
 // Where to send someone after they log in. Only paths on this site are
-// allowed: "//host" or "/\host" would let a crafted link bounce users elsewhere.
+// allowed: "//host", "/\host" or "/<tab>/host" (browsers drop tabs and
+// newlines from URLs) would let a crafted link bounce users elsewhere.
+const BASE = "http://local.invalid";
+
 export function safeNextPath(value: unknown): string {
-  if (typeof value !== "string") return "/";
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+  if (typeof value !== "string" || !value.startsWith("/")) return "/";
+
+  // Resolve it the way a browser would, and keep it only if it stays on this site
+  let url: URL;
+  try {
+    url = new URL(value, BASE);
+  } catch {
     return "/";
   }
-  return value;
+  if (url.origin !== BASE) return "/";
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 /**
