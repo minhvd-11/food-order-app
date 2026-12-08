@@ -1,13 +1,19 @@
 // app/auth/callback/route.ts
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { syncUserWithPrisma } from "@/lib/prisma/syncUser";
+import { LOGIN_NEXT_COOKIE, safeNextPath } from "@/lib/safeNext";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  let next = searchParams.get("next") ?? "/";
-  if (!next.startsWith("/")) next = "/";
+  // set by loginWithGoogle when the user came from a page such as /recap/2026
+  const cookieStore = await cookies();
+  const next = safeNextPath(
+    searchParams.get("next") ?? cookieStore.get(LOGIN_NEXT_COOKIE)?.value,
+  );
+  cookieStore.delete(LOGIN_NEXT_COOKIE);
 
   if (code) {
     const supabase = await createClient();

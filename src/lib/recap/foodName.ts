@@ -53,3 +53,9 @@ export const withoutKey = ({ name, count }: KeyedFood): RankedFood => ({
   name,
   count,
 });
+
+/** Names are stored mostly in lowercase ("đậu tẩm hành"); show them capitalized */
+export function displayFoodName(name: string) {
+  const text = name.trim();
+  return text.charAt(0).toLocaleUpperCase("vi") + text.slice(1);
+}

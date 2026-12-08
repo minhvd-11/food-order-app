@@ -6,8 +6,10 @@ import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import { useUser } from "@/contexts/UserContext";
-import { BarChart2, FilePlus, LogOut, Search, Menu, X } from "lucide-react";
+import { BarChart2, FilePlus, LogOut, Search, Menu, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useRecapPromo } from "@/components/recap/RecapPromo";
+import { RECAP_PATH, RECAP_PROMO } from "@/lib/recap/promo";
 
 const navLinks = [
   { href: "/orders", label: "Tra cứu đơn", icon: <Search size={18} /> },
@@ -19,9 +21,16 @@ const navLinks = [
   },
 ];
 
+const recapLink = {
+  href: RECAP_PATH,
+  label: `Recap ${RECAP_PROMO.year}`,
+  icon: <Sparkles size={18} />,
+};
+
 export function Navbar() {
   const { userMetadata, loading } = useUser();
   const pathname = usePathname();
+  const links = useRecapPromo() ? [recapLink, ...navLinks] : navLinks;
 
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -54,7 +63,7 @@ export function Navbar() {
 
         {/* Desktop Navigation */}
         <div className="hidden md:flex gap-6">
-          {navLinks.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -134,7 +143,7 @@ export function Navbar() {
           )}
         >
           <div className="flex flex-col p-4 gap-3">
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

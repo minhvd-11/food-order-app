@@ -2,6 +2,7 @@
 
 import { BackgroundDecorations, OrderSelection } from "@/components";
 import GradientText from "@/components/GradientText";
+import { RecapBanner } from "@/components/recap/RecapPromo";
 
 export default function Home() {
   return (
@@ -19,6 +20,7 @@ export default function Home() {
           >
             Teko Daily Lunch
           </GradientText>
+          <RecapBanner />
         </section>
 
         {/* Main Content Area */}

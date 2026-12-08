@@ -37,6 +37,10 @@ const GoogleIcon = () => (
   </svg>
 );
 
+// Where to go after login, e.g. /login?next=/recap/2026 (checked on the server)
+const nextPath = () =>
+  new URLSearchParams(window.location.search).get("next") ?? "/";
+
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +51,7 @@ export default function LoginPage() {
   const handleEmailLogin = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    form.set("next", nextPath());
     setError(null);
 
     startEmailTransition(async () => {
@@ -58,7 +63,7 @@ export default function LoginPage() {
   const handleGoogleLogin = () => {
     setError(null);
     startGoogleTransition(async () => {
-      await loginWithGoogle(); // redirects to Google
+      await loginWithGoogle(nextPath()); // redirects to Google
     });
   };
 

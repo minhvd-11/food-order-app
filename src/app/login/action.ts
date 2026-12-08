@@ -2,9 +2,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { LOGIN_NEXT_COOKIE, safeNextPath } from "@/lib/safeNext";
 
 export async function login(formData: FormData) {
   const supabase = await createClient();
@@ -27,7 +29,7 @@ export async function login(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(safeNextPath(formData.get("next")));
 }
 
 export async function signup(formData: FormData) {
@@ -48,8 +50,20 @@ export async function signup(formData: FormData) {
   redirect("/");
 }
 
-export async function loginWithGoogle() {
+export async function loginWithGoogle(next?: string) {
   const supabase = await createClient();
+
+  // /auth/callback reads this back; the redirect URL itself stays unchanged
+  const target = safeNextPath(next);
+  if (target !== "/") {
+    (await cookies()).set(LOGIN_NEXT_COOKIE, target, {
+      path: "/",
+      maxAge: 10 * 60,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
 
   const { error, data } = await supabase.auth.signInWithOAuth({
     provider: "google",
