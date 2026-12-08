@@ -3,8 +3,10 @@ import { displayFoodName } from "@/lib/recap/foodName";
 import { formatNumber, formatVndShort } from "@/lib/recap/format";
 import { cn } from "@/lib/utils";
 import type { RecapData } from "@/types/recap";
+import { Reveal } from "./motion";
 import { describePersonality } from "./personalityCopy";
-import { RecapSection, sketchy } from "./RecapSection";
+import { RecapSection } from "./RecapSection";
+import { sketchy } from "./sketchy";
 
 export function RecapClosing({
   eyebrow,
@@ -17,9 +19,7 @@ export function RecapClosing({
 }) {
   const { year } = recap.meta;
   const top = recap.topFoods[0];
-  const personality = recap.personality
-    ? describePersonality(recap.personality, recap)
-    : null;
+  const personality = recap.personality ? describePersonality(recap.personality, recap) : null;
 
   const summary =
     `Năm ${year}, bạn đã ăn trưa cùng Daily Lunch ${formatNumber(recap.totals.orderDays)} ngày` +
@@ -44,14 +44,17 @@ export function RecapClosing({
     >
       <p className="max-w-xl text-xl text-pretty">{summary}</p>
 
-      <article
+      <Reveal
+        as="article"
         aria-label="Thẻ tóm tắt"
+        delay={0.25}
+        y={40}
         className={cn(
           sketchy,
-          "mt-10 max-w-md rotate-1 border-amber-950 bg-white p-6 text-neutral-900 shadow-xl dark:border-amber-200 dark:bg-neutral-900 dark:text-neutral-100",
+          "mt-10 max-w-md rotate-1 border-[#3A2A0F]/70 bg-white p-6 text-neutral-900 shadow-[6px_6px_0_0_#ecd9b0] dark:border-amber-200/60 dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-[6px_6px_0_0_#3a2a0f]",
         )}
       >
-        <p className="font-hand text-lg text-red-600 dark:text-red-400">
+        <p className="font-hand text-lg text-recap-red dark:text-recap-coral">
           Daily Lunch Wrapped {year}
         </p>
         <p className="mt-1 truncate text-2xl font-black">{name}</p>
@@ -68,7 +71,7 @@ export function RecapClosing({
             </div>
           ))}
         </dl>
-      </article>
+      </Reveal>
 
       <Link
         href="/"

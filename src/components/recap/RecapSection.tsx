@@ -1,20 +1,30 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Reveal } from "./motion";
 
 // Each section gets its own background so the page reads as a sequence of
-// "pages" rather than a stack of cards; every tone has a dark counterpart.
+// "pages" rather than a stack of cards. The tones are soft paper colours, with
+// red kept for ink and accents; every tone has a dark counterpart.
 const TONES = {
-  cream: "bg-[#FFFBF0] text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100",
-  red: "bg-red-600 text-white dark:bg-red-950 dark:text-red-50",
-  amber: "bg-amber-100 text-amber-950 dark:bg-amber-950/60 dark:text-amber-50",
-  ink: "bg-neutral-900 text-[#FFFBF0] dark:bg-black dark:text-neutral-100",
+  cream: {
+    surface: "bg-[#FFFBF0] text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100",
+    accent: "text-recap-red dark:text-recap-coral",
+  },
+  blush: {
+    surface: "bg-[#FCEDE8] text-[#3B1512] dark:bg-[#1E1413] dark:text-[#FBE9E5]",
+    accent: "text-recap-red dark:text-recap-coral",
+  },
+  amber: {
+    surface: "bg-[#FBF1DC] text-[#3A2A0F] dark:bg-[#1C1710] dark:text-[#FBF1DC]",
+    accent: "text-recap-red dark:text-recap-coral",
+  },
+  ink: {
+    surface: "bg-[#2B2523] text-[#FFF8EE] dark:bg-[#141110] dark:text-neutral-100",
+    accent: "text-recap-coral",
+  },
 } as const;
 
 export type RecapTone = keyof typeof TONES;
-
-/** A hand-drawn looking outline, used for cards and stickers */
-export const sketchy =
-  "rounded-[255px_15px_225px_15px/15px_225px_15px_255px] border-2 border-current";
 
 export function RecapSection({
   id,
@@ -39,20 +49,24 @@ export function RecapSection({
       aria-labelledby={`${id}-title`}
       className={cn(
         "relative flex min-h-[85svh] items-center overflow-hidden px-5 py-20 sm:py-24",
-        TONES[tone],
+        TONES[tone].surface,
         className,
       )}
     >
       {doodles && <Doodles items={doodles} />}
       <div className="relative mx-auto w-full max-w-3xl">
-        <p className="font-hand text-xl opacity-80">{eyebrow}</p>
-        <h2
-          id={`${id}-title`}
-          className="mt-1 text-3xl leading-tight font-black tracking-tight text-balance sm:text-5xl"
-        >
-          {title}
-        </h2>
-        <div className="mt-8 sm:mt-10">{children}</div>
+        <Reveal>
+          <p className={cn("font-hand text-xl", TONES[tone].accent)}>{eyebrow}</p>
+          <h2
+            id={`${id}-title`}
+            className="mt-1 text-3xl leading-tight font-black tracking-tight text-balance sm:text-5xl"
+          >
+            {title}
+          </h2>
+        </Reveal>
+        <Reveal className="mt-8 sm:mt-10" delay={0.12} y={16}>
+          {children}
+        </Reveal>
       </div>
     </section>
   );
@@ -65,11 +79,18 @@ const DOODLE_SPOTS = [
   "bottom-1/4 right-2 -rotate-6 text-5xl",
 ];
 
-function Doodles({ items }: { items: string[] }) {
+export function Doodles({ items }: { items: string[] }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
       {items.slice(0, DOODLE_SPOTS.length).map((item, index) => (
-        <span key={index} className={cn("absolute opacity-15", DOODLE_SPOTS[index])}>
+        <span
+          key={index}
+          className={cn(
+            "absolute opacity-20 motion-safe:animate-recap-float dark:opacity-15",
+            DOODLE_SPOTS[index],
+          )}
+          style={{ animationDelay: `${index * -2.5}s` }}
+        >
           {item}
         </span>
       ))}

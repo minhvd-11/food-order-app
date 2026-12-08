@@ -8,7 +8,12 @@ import { EmptyState, PageBackground } from "@/components/PageLayout";
 import { Button } from "@/components/ui";
 
 // The server logs the details; the browser only gets the digest
-export default function RecapError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function RecapError({
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 

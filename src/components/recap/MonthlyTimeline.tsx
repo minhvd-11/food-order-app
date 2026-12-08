@@ -1,6 +1,7 @@
 import { formatNumber, formatVndShort, joinVi, MONTH_CAP, monthName } from "@/lib/recap/format";
 import { cn } from "@/lib/utils";
 import type { RecapData } from "@/types/recap";
+import { GrowBar } from "./motion";
 import { RecapSection } from "./RecapSection";
 
 export function MonthlyTimeline({
@@ -8,11 +9,12 @@ export function MonthlyTimeline({
   recap,
 }: {
   eyebrow: string;
-  recap: Pick<RecapData, "months" | "mostActiveMonths" | "highestValueMonths" | "meta">;
+  recap: Pick<RecapData, "months" | "mostActiveMonths" | "highestValueMonths">;
 }) {
-  const { months, mostActiveMonths, highestValueMonths, meta } = recap;
+  const { months, mostActiveMonths, highestValueMonths } = recap;
   const max = Math.max(1, ...months.map((m) => m.orderDays));
   const active = new Set(mostActiveMonths);
+  const richest = new Set(highestValueMonths);
   const sameMonths =
     mostActiveMonths.length === highestValueMonths.length &&
     mostActiveMonths.every((m) => highestValueMonths.includes(m));
@@ -28,27 +30,40 @@ export function MonthlyTimeline({
       <p className="mb-6 text-neutral-600 dark:text-neutral-400">Số ngày ăn mỗi tháng</p>
 
       {/* the bars are decorative; the list below carries the same numbers */}
-      <div aria-hidden="true" className="flex h-56 items-end gap-1 sm:gap-2">
-        {months.map((m) => (
-          <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end">
-            {m.isFuture ? (
-              <div className="h-6 w-full rounded-t-md border-2 border-dashed border-neutral-300 dark:border-neutral-700" />
-            ) : (
-              <>
-                <span className="mb-1 text-xs font-semibold tabular-nums sm:text-sm">
-                  {m.orderDays}
-                </span>
+      <div aria-hidden="true" className="flex gap-1 pt-12 sm:gap-2">
+        {months.map((m, index) => (
+          <div key={m.month} className="flex flex-1 flex-col items-center">
+            {/* the plot area has a fixed height, so bar heights stay proportional */}
+            <div className="flex h-44 w-full items-end">
+              {m.isFuture ? (
+                <div className="h-6 w-full rounded-t-md border-2 border-dashed border-neutral-300 dark:border-neutral-700" />
+              ) : (
                 <div
-                  className={cn(
-                    "w-full rounded-t-md",
-                    active.has(m.month)
-                      ? "bg-red-600 dark:bg-red-500"
-                      : "bg-red-200 dark:bg-red-900",
-                  )}
+                  className="relative w-full"
                   style={{ height: `${Math.max(2, (m.orderDays / max) * 100)}%` }}
-                />
-              </>
-            )}
+                >
+                  <span
+                    className={cn(
+                      "absolute bottom-full left-1/2 mb-1 flex -translate-x-1/2 flex-col items-center text-xs font-semibold whitespace-nowrap tabular-nums sm:text-sm",
+                      active.has(m.month) && "text-recap-red dark:text-recap-coral",
+                    )}
+                  >
+                    {!sameMonths && richest.has(m.month) && <span>💰</span>}
+                    {m.orderDays}
+                  </span>
+                  <GrowBar
+                    delay={index * 0.04}
+                    height="100%"
+                    className={cn(
+                      "w-full rounded-t-md",
+                      active.has(m.month)
+                        ? "bg-recap-red/90 dark:bg-recap-coral"
+                        : "bg-[#F6D3C9] dark:bg-[#4A2620]",
+                    )}
+                  />
+                </div>
+              )}
+            </div>
             <span className="mt-2 text-[11px] text-neutral-500 sm:text-xs">T{m.month}</span>
           </div>
         ))}
@@ -58,9 +73,7 @@ export function MonthlyTimeline({
         {months.map((m) => (
           <li key={m.month}>
             {monthName(m.month)}:{" "}
-            {m.isFuture
-              ? "chưa tới"
-              : `${m.orderDays} ngày ăn, ${formatVndShort(m.value)}`}
+            {m.isFuture ? "chưa tới" : `${m.orderDays} ngày ăn, ${formatVndShort(m.value)}`}
           </li>
         ))}
       </ul>
@@ -76,15 +89,13 @@ export function MonthlyTimeline({
         )}
         {highestValueMonths.length > 0 && !sameMonths && (
           <p>
-            Tháng chịu chi nhất:{" "}
+            <span aria-hidden="true">💰 </span>Tháng chịu chi nhất:{" "}
             <strong>{joinVi(highestValueMonths.map(monthName), MONTH_CAP)}</strong> với{" "}
             {formatVndShort(months[highestValueMonths[0] - 1].value)}.
           </p>
         )}
-        {!meta.isYearComplete && (
-          <p className="text-base text-neutral-500">
-            Các cột nét đứt là những tháng chưa tới.
-          </p>
+        {months.some((m) => m.isFuture) && (
+          <p className="text-base text-neutral-500">Các cột nét đứt là những tháng chưa tới.</p>
         )}
       </div>
     </RecapSection>

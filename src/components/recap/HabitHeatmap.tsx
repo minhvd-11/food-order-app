@@ -1,7 +1,6 @@
 import { isoWeekday } from "@/lib/recap/time";
 import {
   formatDayMonth,
-  formatNumber,
   formatTime,
   formatVndShort,
   joinVi,
@@ -9,13 +8,29 @@ import {
   WEEKDAY_CAP,
   weekdayName,
 } from "@/lib/recap/format";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { RecapData } from "@/types/recap";
+import { CountUp, Stagger, StaggerItem } from "./motion";
 import { RecapSection } from "./RecapSection";
 
 const WEEKDAY_HEADERS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
-type Cell = { key: string; state: "ordered" | "open" | "closed" | "future"; label: string };
+const CELL_STYLES = {
+  ordered: "bg-recap-coral",
+  streak: "bg-amber-300",
+  open: "ring-1 ring-stone-500 ring-inset",
+  closed: "bg-white/[0.07]",
+  future: "",
+};
+
+type Cell = {
+  key: string;
+  state: "ordered" | "open" | "closed" | "future";
+  label: string;
+  /** Part of the longest streak */
+  streak?: boolean;
+};
 
 export function HabitHeatmap({
   eyebrow,
@@ -37,6 +52,8 @@ export function HabitHeatmap({
   const { meta, totals, longestStreak, mostCommonWeekdays, weekdays, orderTime } = recap;
   const open = new Set(recap.serviceDays);
   const year = meta.year;
+  const inStreak = (key: string) =>
+    !!longestStreak && key >= longestStreak.start && key <= longestStreak.end;
 
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
@@ -50,6 +67,7 @@ export function HabitHeatmap({
           key,
           state: "ordered",
           label: `${formatDayMonth(key)}: bạn đặt cơm (${formatVndShort(activity.value)})`,
+          streak: inStreak(key),
         };
       }
       if (key > meta.asOfDate) return { key, state: "future", label: "" };
@@ -68,10 +86,14 @@ export function HabitHeatmap({
   });
 
   const stats = [
-    { label: "Ngày ăn", value: formatNumber(totals.orderDays) },
+    { label: "Ngày ăn", value: <CountUp value={totals.orderDays} /> },
     longestStreak && {
       label: "Chuỗi ngày bếp mở liền",
-      value: `${longestStreak.length} ngày`,
+      value: (
+        <>
+          <CountUp value={longestStreak.length} /> ngày
+        </>
+      ),
       hint: `${formatDayMonth(longestStreak.start)} – ${formatDayMonth(longestStreak.end)}`,
     },
     mostCommonWeekdays.length > 0 && {
@@ -83,7 +105,7 @@ export function HabitHeatmap({
       label: "Thường chốt món lúc",
       value: formatTime(orderTime.medianMinutes),
     },
-  ].filter(Boolean) as { label: string; value: string; hint?: string }[];
+  ].filter(Boolean) as { label: string; value: ReactNode; hint?: string }[];
 
   return (
     <RecapSection
@@ -96,24 +118,24 @@ export function HabitHeatmap({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         {stats.map((stat) => (
           <div key={stat.label}>
-            <dt className="text-sm text-neutral-400">{stat.label}</dt>
-            <dd className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
-              {stat.value}
-            </dd>
-            {stat.hint && <dd className="text-sm text-neutral-400">{stat.hint}</dd>}
+            <dt className="text-sm text-stone-400">{stat.label}</dt>
+            <dd className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{stat.value}</dd>
+            {stat.hint && <dd className="text-sm text-stone-400">{stat.hint}</dd>}
           </div>
         ))}
       </dl>
 
-      <div className="mt-10 grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+      {/* months come in one by one; the ~365 cells themselves stay plain DOM */}
+      <Stagger
+        stagger={0.05}
+        className="mt-10 grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6"
+      >
         {months.map((m) => (
-          <figure key={m.month} className={cn(m.isFuture && "opacity-40")}>
+          <StaggerItem as="figure" key={m.month} className={cn(m.isFuture && "[&>*]:opacity-40")}>
             <figcaption className="mb-1.5 text-xs font-semibold">
               {monthName(m.month)}
               <span className="sr-only">
-                {m.isFuture
-                  ? ": chưa tới"
-                  : `: ${m.ordered} ngày đặt trên ${m.open} ngày bếp mở`}
+                {m.isFuture ? ": chưa tới" : `: ${m.ordered} ngày đặt trên ${m.open} ngày bếp mở`}
               </span>
             </figcaption>
             <div aria-hidden="true" className="grid grid-cols-7 gap-[3px]">
@@ -123,25 +145,28 @@ export function HabitHeatmap({
               {m.cells.map((cell) => (
                 <span
                   key={cell.key}
-                  title={cell.label || undefined}
+                  title={
+                    cell.label
+                      ? `${cell.label}${cell.streak ? " · chuỗi dài nhất" : ""}`
+                      : undefined
+                  }
                   className={cn(
                     "aspect-square rounded-[3px]",
-                    cell.state === "ordered" && "bg-red-500",
-                    cell.state === "open" && "ring-1 ring-neutral-500 ring-inset",
-                    cell.state === "closed" && "bg-neutral-800",
+                    CELL_STYLES[cell.streak ? "streak" : cell.state],
                   )}
                 />
               ))}
             </div>
-          </figure>
+          </StaggerItem>
         ))}
-      </div>
+      </Stagger>
 
-      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-neutral-300">
-        <Legend className="bg-red-500" label="Bạn đặt cơm" />
-        <Legend className="ring-1 ring-neutral-500 ring-inset" label="Bếp mở, bạn không đặt" />
-        <Legend className="bg-neutral-800" label="Bếp nghỉ" />
-        <span className="text-neutral-400">
+      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-stone-300">
+        <Legend className={CELL_STYLES.ordered} label="Bạn đặt cơm" />
+        {longestStreak && <Legend className={CELL_STYLES.streak} label="Chuỗi dài nhất" />}
+        <Legend className={CELL_STYLES.open} label="Bếp mở, bạn không đặt" />
+        <Legend className={CELL_STYLES.closed} label="Bếp nghỉ" />
+        <span className="text-stone-400">
           Mỗi cột là một thứ, từ {WEEKDAY_HEADERS[0]} đến {WEEKDAY_HEADERS[6]}
         </span>
       </div>

@@ -21,7 +21,9 @@ import {
 } from "@/lib/recap/format";
 import { cn } from "@/lib/utils";
 import type { RecapAward, RecapData } from "@/types/recap";
-import { RecapSection, sketchy } from "./RecapSection";
+import { Stagger, StaggerItem } from "./motion";
+import { RecapSection } from "./RecapSection";
+import { sketchy } from "./sketchy";
 
 const TILTS = ["-rotate-2", "rotate-1", "rotate-2", "-rotate-1"];
 
@@ -93,42 +95,41 @@ export function SpecialAwards({ eyebrow, recap }: { eyebrow: string; recap: Reca
       title="Giải thưởng của bạn"
       doodles={["🏆", "🎖️"]}
     >
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <Stagger as="ul" className="grid gap-4 sm:grid-cols-2">
         {recap.awards.map((award, index) => {
           const { icon: Icon, title, value } = describeAward(award);
           return (
-            <li
+            <StaggerItem
+              as="li"
               key={award.kind}
               className={cn(
                 sketchy,
-                "flex items-start gap-3 border-neutral-900 bg-white p-4 dark:border-neutral-300 dark:bg-neutral-900",
+                "flex items-start gap-3 border-neutral-800/70 bg-white p-4 dark:border-neutral-600 dark:bg-neutral-900",
                 TILTS[index % TILTS.length],
               )}
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-recap-red dark:bg-red-950 dark:text-recap-coral">
                 <Icon aria-hidden="true" className="size-5" />
               </span>
               <span>
                 <span className="block font-hand text-xl leading-tight">{title}</span>
                 <span className="block font-semibold">{value}</span>
               </span>
-            </li>
+            </StaggerItem>
           );
         })}
-      </ul>
+      </Stagger>
 
       {(line || teamFavorite) && (
         <div className="mt-10 space-y-4 border-t-2 border-dashed border-neutral-300 pt-8 dark:border-neutral-700">
-          <p className="font-hand text-xl text-neutral-600 dark:text-neutral-400">
-            So với cả team
-          </p>
+          <p className="font-hand text-xl text-recap-red dark:text-recap-coral">So với cả team</p>
           {line && <p className="text-2xl font-bold text-balance">{line}</p>}
           {teamFavorite && (
             <p className="text-lg">
               Món cả team mê nhất: <strong>{displayFoodName(teamFavorite.name)}</strong> (
               {formatNumber(teamFavorite.count)} lượt chọn)
               {recap.team.favoriteInUserTop3 && (
-                <span className="ml-2 inline-block -rotate-3 rounded-md bg-red-600 px-2 py-0.5 text-sm font-bold text-white">
+                <span className="ml-2 inline-block -rotate-3 rounded-md bg-amber-200 px-2 py-0.5 font-hand text-base text-amber-950">
                   giống bạn!
                 </span>
               )}
