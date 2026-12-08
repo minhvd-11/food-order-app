@@ -8,6 +8,22 @@ export interface LinkableUser {
   email: string | null;
 }
 
+/** A profile as the admin tool lists it */
+export interface LinkCandidate extends LinkableUser {
+  name: string;
+  shortName: string;
+  orders: number;
+  firstOrder: string | null; // "yyyy-MM-dd"
+  lastOrder: string | null;
+}
+
+/** What linking a guest to a target would do */
+export interface LinkPreview {
+  problem: string | null;
+  ordersToMove: number;
+  conflicts: string[]; // days both have an order
+}
+
 const SUPABASE_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
