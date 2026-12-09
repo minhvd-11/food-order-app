@@ -47,7 +47,7 @@ Nhánh `preview/recap-2026`, cập nhật 09/12/2026.
 ## Giới hạn đã biết
 
 - **Đơn đặt bằng tên khách chưa nối** không có trong recap của ai. Trong số liệu team, những hồ sơ này vẫn được tính như một người riêng. Muốn có recap đầy đủ, người đó cần đăng nhập Google một lần rồi nhờ admin nối hồ sơ.
-- **Tính cách ăn trưa** được chỉnh ngưỡng theo dữ liệu đến 08/12/2026. Cần chạy lại mô phỏng trên số liệu đã chốt từ tháng 1 đến tháng 11 và chỉnh ngưỡng nếu một kiểu tính cách chiếm quá 40% số người.
+- **Tính cách ăn trưa** được chỉnh ngưỡng theo dữ liệu năm 2026. Ngày 09/12/2026 đã chạy lại mô phỏng trên số liệu đã chốt từ tháng 1 đến tháng 11. Kết quả giữ nguyên: nhóm đông nhất chiếm 32% (dưới mức 40%), nên không đổi ngưỡng nào.
 - **Tên món** chỉ được gộp khi khác nhau về chữ hoa/thường và khoảng trắng. Món viết khác chữ thì được tính là hai món.
 - **Đơn đặt từ 00:00 đến 07:00** (giờ Việt Nam) được tính vào ngày hôm trước, giống cách cả app đang lưu ngày đặt.
 - **Nối hồ sơ ngay lúc người đó đang đặt cơm** có thể sinh hai đơn cùng ngày. Nên nối vào lúc không có ai đặt.
@@ -61,4 +61,3 @@ Nhánh `preview/recap-2026`, cập nhật 09/12/2026.
 - Admin kiểm tra tay theo danh sách ở mục Phase 5 của `docs/daily-lunch-wrapped-2026-plan.md`.
 - Push nhánh và deploy, khi admin quyết định.
 - Nối hồ sơ cho các khách còn lại khi họ đăng nhập Google.
-- Chạy lại mô phỏng tính cách trên số liệu tháng 1 đến tháng 11. Số liệu này đã chốt từ 30/11/2026, nên làm được ngay; cần admin đồng ý cho đọc DB.

@@ -67,7 +67,7 @@ export function describePersonality(
     case "can-bang":
       return {
         emoji: "⚖️",
-        label: "Thực khách cân bằng",
+        label: "Cân bằng",
         tagline: "Không thiên vị món nào",
         detail: "Bạn giữ nhịp ăn vừa phải và chưa bị món nào bỏ bùa.",
       };

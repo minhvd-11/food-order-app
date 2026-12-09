@@ -4,7 +4,7 @@
 > **Audience:** AI coding agent implementing the feature
 > **Project:** Daily Lunch (`food-order-app`)
 > **Target route:** `/recap/[year]`, launched as `/recap/2026`
-> **Status:** Rev 3. Checked against the codebase and the live data on 2026-12-08. Product decisions are locked (Section 0) and Phase 0 is complete (Section 3.6). Phase 1 is complete (2026-12-08). Phase 2 is complete and checked by the admin (2026-12-08). Phase 3 is complete (2026-12-08). Phase 4 is complete (2026-12-08). Phase 5 QA is done except the admin's manual checks and the personality re-run on the complete January–November data; release notes are in `docs/recap-2026-release-notes.md`. Since 2026-12-09 the recap covers January to November only (see "Addition: feedback round").
+> **Status:** Rev 3. Checked against the codebase and the live data on 2026-12-08. Product decisions are locked (Section 0) and Phase 0 is complete (Section 3.6). Phase 1 is complete (2026-12-08). Phase 2 is complete and checked by the admin (2026-12-08). Phase 3 is complete (2026-12-08). Phase 4 is complete (2026-12-08). Phase 5 QA is done except the admin's manual checks; the personality re-run on the complete January–November data is done (2026-12-09, no change); release notes are in `docs/recap-2026-release-notes.md`. Since 2026-12-09 the recap covers January to November only (see "Addition: feedback round").
 
 ---
 
@@ -311,15 +311,21 @@ The card starts face down ("Bấm để lật thẻ"); pressing it flips the car
 | 4 | **Hội ăn no** | at least 60% of orders at 35k or 40k | 8 |
 | 5 | **Chung thủy** | #1 food ≥ 12% of food selections | 3 |
 | 6 | **Nhà thám hiểm** | at least 20 order days, and unique foods ÷ food selections ≥ 0.5 | 4 |
-| — | **Thực khách cân bằng** | no rule matched | 12 |
+| — | **Cân bằng** | no rule matched | 12 |
 
-- **Calibration:** the thresholds come from the 2026 data. "Users (sim.)" is how the 38 non-sparse users of 2026 (guest rows included) are assigned by these rules as of 2026-12-08.
+- **Calibration:** the thresholds come from the 2026 data. "Users (sim.)" is how the 38 non-sparse users of 2026 (guest rows included) are assigned by these rules.
+  - First run: data up to 2026-12-08.
+  - **Final re-run, 2026-12-09,** on the complete recap period (1 January – 30 November, read-only):
+    - 60 users with orders, 26 of them guest rows; 38 non-sparse, 13 of them guest rows;
+    - exactly the same counts as the first run;
+    - the largest group, "Cân bằng", is 12 of 38 (32%), under the 40% line;
+    - thresholds unchanged.
 - **Dropped rules:**
   - "Tín đồ Thuần Cơm": the highest 10k share is 9%.
   - "Chim sớm" by clock time: order times are too close together (3.6). It is replaced by "Người mở hàng".
 - **Sparse users** get a neutral state instead: "Đang làm quen với khẩu vị của bạn".
 - No rules based on guessing categories from food names.
-- Before launch, re-run the same simulation on the complete January–November data. That data is final since 2026-11-30, so the re-run can happen now. If one personality goes above about 40% of users, adjust that threshold and update this table.
+- The re-run on the complete January–November data is done (see Calibration). If thresholds ever change, change this table first, then `PERSONALITY_THRESHOLDS`.
 
 ### 07. Giải thưởng
 
@@ -660,7 +666,7 @@ Reveals, count-ups, bar growth, heatmap highlights, reduced-motion fallback.
 - Test results and the manual checklist.
 - A privacy review of the client payload: check the RSC props for any other user's data.
 - Confirmation that no schema change happened and that the only data writes were admin-confirmed links.
-- Re-run the personality simulation on the complete January–November data (6.06).
+- ~~Re-run the personality simulation on the complete January–November data (6.06).~~ Done 2026-12-09: no change.
 - Short release notes with known limitations.
 
 **Status (2026-12-08):** done by the agent, except the items left to the admin and the re-run after 2026-12-31.
@@ -683,7 +689,7 @@ Reveals, count-ups, bar growth, heatmap highlights, reduced-motion fallback.
   2. Open `/recap/2026` with an account that has no orders this year and see the empty state with the linking hint.
   3. If the owner of the legacy non-UUID row signs in, check that they see their own recap (email fallback, 5.4).
   4. Turn on reduced motion on a phone: values appear at once, nothing moves.
-  5. Run the personality simulation on the complete January–November data (6.06) and adjust any threshold that puts more than about 40% of users in one personality.
+  5. ~~Run the personality simulation on the complete January–November data (6.06).~~ Done by the agent on 2026-12-09 with the admin's approval: the largest group is 32%, so no threshold changed.
 - **Optional, needs the admin's approval:** a read-only run on live data that renders the recap of every user with orders and scans the HTML for any other user's name, `shortName`, email or ID.
 
 ### Addition: background music (2026-12-09)
@@ -800,7 +806,7 @@ Status as of 2026-12-08 (Phase 5):
 - [x] Favorite foods handle ties and empty data; names are normalized.
 - [x] Monthly chart always has January to November, with future months marked while the period is in progress.
 - [x] The streak uses service days; weekday and streak rules are tested.
-- [ ] Personality and awards are deterministic, calibrated, and hidden for sparse users. *Deterministic and hidden: done. Calibration is final only after the re-run on the complete January–November data.*
+- [x] Personality and awards are deterministic, calibrated, and hidden for sparse users. *Calibration confirmed on the complete January–November data on 2026-12-09.*
 - [x] All states in Section 10 are implemented.
 - [x] Works on mobile, in light and dark theme, and with reduced motion. *Headless checks plus the admin's look before the Phase 4 commit.*
 - [x] Navbar link and banner appear only during the promo window.
