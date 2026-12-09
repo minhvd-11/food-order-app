@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import Avatar from "@/app/account/avatar";
+import { MusicButton } from "@/components/MusicControls";
 import { formatDate } from "@/lib/recap/format";
 import { cn } from "@/lib/utils";
 import type { RecapData } from "@/types/recap";
@@ -72,7 +73,11 @@ export function RecapCover({
           </p>
         )}
 
-        <p className="mt-12 flex items-center gap-2 font-hand text-xl text-recap-red/80 dark:text-recap-coral/80">
+        <div>
+          <MusicButton style={after(450)} className={cn(RISE, "mt-8")} />
+        </div>
+
+        <p className="mt-10 flex items-center gap-2 font-hand text-xl text-recap-red/80 dark:text-recap-coral/80">
           Cuộn xuống để xem
           <ChevronDown aria-hidden="true" className="size-5 motion-safe:animate-bounce" />
         </p>

@@ -54,6 +54,7 @@
   --color-recap-coral: #f39580;
   --animate-recap-rise: recap-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-recap-float: recap-float 7s ease-in-out infinite;
+  --animate-recap-eq: recap-eq 0.9s ease-in-out infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -86,6 +87,17 @@
 @keyframes recap-float {
   50% {
     translate: 0 -0.6rem;
+  }
+}
+
+/* The music button's equaliser bars */
+@keyframes recap-eq {
+  0%,
+  100% {
+    scale: 1 0.35;
+  }
+  50% {
+    scale: 1 1;
   }
 }
 
