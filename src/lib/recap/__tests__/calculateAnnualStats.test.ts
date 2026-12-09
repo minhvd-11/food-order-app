@@ -35,7 +35,7 @@ describe.each(["UTC", "Asia/Ho_Chi_Minh"])("calculateAnnualStats, TZ=%s", (tz) =
     });
     expect(r.topFoods).toEqual([]);
     expect(r.favoriteFoodShare).toBeNull();
-    expect(r.months).toHaveLength(12);
+    expect(r.months).toHaveLength(11);
     expect(r.months.every((m) => m.orderDays === 0 && m.value === 0)).toBe(true);
     expect(r.mostActiveMonths).toEqual([]);
     expect(r.highestValueMonths).toEqual([]);
@@ -168,7 +168,7 @@ describe.each(["UTC", "Asia/Ho_Chi_Minh"])("calculateAnnualStats, TZ=%s", (tz) =
     expect(r.totals.uniqueFoods).toBe(1);
   });
 
-  it("always returns 12 months and flags the future in a year in progress", () => {
+  it("always returns January to November and flags the future while they run", () => {
     const r = calculateAnnualStats(
       input(
         [order("2026-01-05"), order("2026-06-15"), order("2026-06-20")],
@@ -178,11 +178,12 @@ describe.each(["UTC", "Asia/Ho_Chi_Minh"])("calculateAnnualStats, TZ=%s", (tz) =
 
     expect(r.meta).toEqual({
       year: 2026,
+      lastMonth: 11,
       asOfDate: "2026-06-15",
-      isYearComplete: false,
+      isComplete: false,
       isSparse: true,
     });
-    expect(r.months.map((m) => m.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(r.months.map((m) => m.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(r.months[1]).toMatchObject({ orderDays: 0, isFuture: false });
     expect(r.months[5]).toMatchObject({ orderDays: 1, isFuture: false });
     expect(r.months[6].isFuture).toBe(true);
@@ -190,12 +191,17 @@ describe.each(["UTC", "Asia/Ho_Chi_Minh"])("calculateAnnualStats, TZ=%s", (tz) =
     expect(r.totals.orders).toBe(2);
   });
 
-  it("has no future months once the year is over", () => {
-    const r = calculateAnnualStats(input([order("2026-03-02")]));
+  it("has no future months once November is over, even in December", () => {
+    for (const today of ["2026-12-01", "2027-01-15"]) {
+      const r = calculateAnnualStats(input([order("2026-03-02")], { today }));
 
-    expect(r.meta.isYearComplete).toBe(true);
-    expect(r.meta.asOfDate).toBe("2026-12-31");
-    expect(r.months.some((m) => m.isFuture)).toBe(false);
+      expect(r.meta.isComplete).toBe(true);
+      expect(r.meta.asOfDate).toBe("2026-11-30");
+      expect(r.months.some((m) => m.isFuture)).toBe(false);
+    }
+    // 30 November itself is still running
+    const lastDay = calculateAnnualStats(input([], { today: "2026-11-30" }));
+    expect(lastDay.meta.isComplete).toBe(false);
   });
 
   it("finds a highest-value month that differs from the most active one", () => {
@@ -251,23 +257,32 @@ describe.each(["UTC", "Asia/Ho_Chi_Minh"])("calculateAnnualStats, TZ=%s", (tz) =
     });
   });
 
-  it("only counts days inside the year, at both ends", () => {
+  it("only counts 1 January to 30 November, at both ends", () => {
+    const days = [
+      "2025-12-31",
+      "2026-01-01",
+      "2026-11-27",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-31",
+    ];
     const r = calculateAnnualStats(
       input(
-        ["2025-12-31", "2026-01-01", "2026-12-30", "2026-12-31", "2027-01-01"].map(
-          (d) => order(d),
-        ),
-        { today: "2027-01-15" },
+        days.map((d) => order(d)),
+        {
+          today: "2027-01-15",
+          serviceDays: ["2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02"],
+        },
       ),
     );
 
     expect(r.totals.orders).toBe(3);
     expect(Object.keys(r.dailyActivity)).toEqual([
       "2026-01-01",
-      "2026-12-30",
-      "2026-12-31",
+      "2026-11-27",
+      "2026-11-30",
     ]);
-    expect(r.serviceDays).toEqual(["2026-01-01", "2026-12-30", "2026-12-31"]);
+    expect(r.serviceDays).toEqual(["2026-01-01", "2026-11-27", "2026-11-30"]);
     expect(r.longestStreak?.length).toBe(3);
   });
 

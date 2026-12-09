@@ -10,3 +10,22 @@ export function parseRecapYear(param: string, today: string): number | null {
   const currentYear = Number(today.slice(0, 4));
   return year >= FIRST_RECAP_YEAR && year <= currentYear ? year : null;
 }
+
+/**
+ * The recap covers January to November. It comes out in December, so a month
+ * that is only partly over would read as a slow month.
+ */
+export const RECAP_LAST_MONTH = 11;
+
+/** "yyyy-MM-dd" of the last day the recap covers */
+export function recapLastDay(year: number) {
+  return new Date(Date.UTC(year, RECAP_LAST_MONTH, 0)).toISOString().slice(0, 10);
+}
+
+/** The order dates the recap reads, as a half-open UTC range */
+export function recapRange(year: number) {
+  return {
+    start: new Date(Date.UTC(year, 0, 1)),
+    end: new Date(Date.UTC(year, RECAP_LAST_MONTH, 1)),
+  };
+}

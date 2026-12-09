@@ -1,16 +1,18 @@
 // Server only: loads what the recap needs for one user and one year.
 import { prisma } from "@/lib/prisma";
-import { orderDateKey, orderYearRange } from "@/lib/orderDate";
+import { orderDateKey } from "@/lib/orderDate";
 import type { RecapData, RecapInput } from "@/types/recap";
 import { calculateAnnualStats } from "./calculateAnnualStats";
 import { vietnamDateKey } from "./time";
+import { recapRange } from "./year";
 
 export async function loadRecapInput(
   userId: string,
   year: number,
   now: Date = new Date(),
 ): Promise<RecapInput> {
-  const { start, end } = orderYearRange(year);
+  // January to November only: the user's orders and every team figure alike
+  const { start, end } = recapRange(year);
   const inYear = { gte: start, lt: end };
   // Raw queries get the bounds as text, so no driver time-zone handling can shift them
   const startKey = orderDateKey(start);

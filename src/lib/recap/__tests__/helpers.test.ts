@@ -3,7 +3,7 @@ import { orderDateKey, orderYearRange } from "@/lib/orderDate";
 import { foodKey, rankFoods } from "../foodName";
 import { resolveRecapProfile } from "../resolveProfile";
 import { isoWeekday, vietnamDateKey, vietnamMinutesOfDay } from "../time";
-import { parseRecapYear } from "../year";
+import { parseRecapYear, recapLastDay, recapRange } from "../year";
 
 describe("orderYearRange", () => {
   it("is the half-open UTC calendar year", () => {
@@ -60,6 +60,15 @@ describe("parseRecapYear", () => {
     for (const bad of ["", "abc", "20260", "2026.0", "+2026", " 2026"]) {
       expect(parseRecapYear(bad, "2026-12-08")).toBeNull();
     }
+  });
+});
+
+describe("recap period", () => {
+  it("runs from 1 January to 30 November, half-open in UTC", () => {
+    const { start, end } = recapRange(2026);
+    expect(start.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(recapLastDay(2026)).toBe("2026-11-30");
   });
 });
 

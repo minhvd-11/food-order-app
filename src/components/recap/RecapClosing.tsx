@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { displayFoodName } from "@/lib/recap/foodName";
 import { formatNumber, formatVndShort } from "@/lib/recap/format";
 import { cn } from "@/lib/utils";
@@ -72,13 +71,6 @@ export function RecapClosing({
           ))}
         </dl>
       </Reveal>
-
-      <Link
-        href="/"
-        className="mt-10 inline-block font-semibold underline decoration-2 underline-offset-4"
-      >
-        Về trang đặt cơm hôm nay
-      </Link>
     </RecapSection>
   );
 }

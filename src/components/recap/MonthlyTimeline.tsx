@@ -9,9 +9,9 @@ export function MonthlyTimeline({
   recap,
 }: {
   eyebrow: string;
-  recap: Pick<RecapData, "months" | "mostActiveMonths" | "highestValueMonths">;
+  recap: Pick<RecapData, "meta" | "months" | "mostActiveMonths" | "highestValueMonths">;
 }) {
-  const { months, mostActiveMonths, highestValueMonths } = recap;
+  const { meta, months, mostActiveMonths, highestValueMonths } = recap;
   const max = Math.max(1, ...months.map((m) => m.orderDays));
   const active = new Set(mostActiveMonths);
   const richest = new Set(highestValueMonths);
@@ -24,7 +24,7 @@ export function MonthlyTimeline({
       id="timeline"
       tone="cream"
       eyebrow={eyebrow}
-      title="Hành trình 12 tháng"
+      title={`Hành trình ${meta.year}`}
       doodles={["📅"]}
     >
       <p className="mb-6 text-neutral-600 dark:text-neutral-400">Số ngày ăn mỗi tháng</p>

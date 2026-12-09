@@ -4,7 +4,7 @@
 // when it enters the viewport, and never holds up scrolling. MotionConfig with
 // reducedMotion "user" drops the movement for people who ask for less motion;
 // count-ups check it themselves and show the final value straight away.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   domAnimation,
   LazyMotion,
@@ -15,6 +15,7 @@ import {
   type Variants,
 } from "motion/react";
 import { formatNumber, formatVndShort } from "@/lib/recap/format";
+import { cn } from "@/lib/utils";
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 // Start a little after the element's top edge comes into view
@@ -141,6 +142,65 @@ export function Stamp({ children, className }: { children: ReactNode; className?
     >
       {children}
     </m.div>
+  );
+}
+
+/**
+ * A card that starts face down. The cover is a button; pressing it flips the
+ * card over to show `children`, and focus moves to what was revealed. Under
+ * reduced motion the faces simply swap.
+ */
+export function FlipReveal({
+  cover,
+  children,
+  className,
+}: {
+  cover: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const back = useRef<HTMLDivElement>(null);
+  const id = useId();
+  // Both faces share one grid cell, so the card is as tall as the taller face
+  const face = "[grid-area:1/1] [backface-visibility:hidden]";
+
+  return (
+    <div className={cn("[perspective:1400px]", className)}>
+      <m.div
+        className="grid [transform-style:preserve-3d]"
+        initial={false}
+        animate={{ rotateY: open ? 180 : 0 }}
+        transition={{ duration: 0.8, ease: EASE_OUT }}
+        onAnimationComplete={() => {
+          if (open) back.current?.focus({ preventScroll: true });
+        }}
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          inert={open}
+          onClick={() => setOpen(true)}
+          className={cn(
+            face,
+            "cursor-pointer rounded-3xl text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-recap-red dark:focus-visible:outline-recap-coral",
+          )}
+        >
+          {cover}
+        </button>
+        <div
+          ref={back}
+          id={id}
+          tabIndex={-1}
+          aria-hidden={!open}
+          inert={!open}
+          className={cn(face, "[transform:rotateY(180deg)] outline-none")}
+        >
+          {children}
+        </div>
+      </m.div>
+    </div>
   );
 }
 

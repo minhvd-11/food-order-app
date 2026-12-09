@@ -4,7 +4,7 @@
 > **Audience:** AI coding agent implementing the feature
 > **Project:** Daily Lunch (`food-order-app`)
 > **Target route:** `/recap/[year]`, launched as `/recap/2026`
-> **Status:** Rev 3. Checked against the codebase and the live data on 2026-12-08. Product decisions are locked (Section 0) and Phase 0 is complete (Section 3.6). Phase 1 is complete (2026-12-08). Phase 2 is complete and checked by the admin (2026-12-08). Phase 3 is complete (2026-12-08). Phase 4 is complete (2026-12-08). Phase 5 QA is done except the admin's manual checks and the full-year personality re-run after 2026-12-31; release notes are in `docs/recap-2026-release-notes.md`.
+> **Status:** Rev 3. Checked against the codebase and the live data on 2026-12-08. Product decisions are locked (Section 0) and Phase 0 is complete (Section 3.6). Phase 1 is complete (2026-12-08). Phase 2 is complete and checked by the admin (2026-12-08). Phase 3 is complete (2026-12-08). Phase 4 is complete (2026-12-08). Phase 5 QA is done except the admin's manual checks and the personality re-run on the complete January–November data; release notes are in `docs/recap-2026-release-notes.md`. Since 2026-12-09 the recap covers January to November only (see "Addition: feedback round").
 
 ---
 
@@ -21,7 +21,7 @@
 | D7 | Language | UI copy is Vietnamese. The title stays "Daily Lunch Wrapped 2026". |
 | D8 | Theme | The recap works in both light and dark theme (the app uses `next-themes`). |
 | D9 | Valid years | `/recap/[year]` accepts 2026 up to the current year in `Asia/Ho_Chi_Minh`; anything else returns `notFound()`. 2025 is excluded: the first order is from 2025-08-04, and every order before 2025-11-26 carries the default 30,000 rather than a chosen price. |
-| D10 | Year in progress | Until the year has ended in `Asia/Ho_Chi_Minh`, show data up to today with a "Tính đến dd/MM/yyyy" label. The 2026 recap is final only after 2026-12-31 ends in Vietnam time. |
+| D10 | Period covered | *Changed 2026-12-09:* the recap covers 1 January to 30 November (`RECAP_LAST_MONTH` in `src/lib/recap/year.ts`), so December, still running at release, does not read as a slow month. The cover always shows "Số liệu từ 01/01 đến dd/MM/yyyy". Before 30 November ends, the period is in progress and the date is today. |
 | D11 | Guest profiles | Ship an admin-only **guest linking tool** (Section 8.5). A guest signs in with Google once; the admin then moves the guest row's orders to that account and deletes the guest row. Every link is a deliberate admin action, confirmed in the UI. The recap itself never merges rows. |
 
 ## 1. Product vision
@@ -259,7 +259,7 @@ Each section takes roughly one mobile viewport and uses its own composition: lar
 ### 01. Mở màn: "Daily Lunch Wrapped 2026"
 
 - Title, the user's display name, and `Avatar` (initial-letter fallback when there is no photo).
-- A short intro line, plus a "Tính đến dd/MM/yyyy" chip while the year is in progress.
+- A short intro line, plus a "Số liệu từ 01/01 đến dd/MM/yyyy" chip: the last day counted (30/11, or today while November runs).
 - A scroll cue. A gentle entrance only; never block scrolling.
 
 ### 02. Một năm qua những con số
@@ -276,16 +276,16 @@ Each section takes roughly one mobile viewport and uses its own composition: lar
 - There are no food images. Use a styled name card or a generic food illustration.
 - No food selections at all (only Thuần Cơm orders, for example): show a friendly message instead.
 
-### 04. Hành trình 12 tháng
+### 04. Hành trình 2026
 
-- 12 bars of **order days per month**.
+- Title "Hành trình <year>". One bar of **order days per month**, January to November (11 bars).
 - Highlight the most active month and, when it is different, the highest-value month.
-- Months after today in a year in progress are shown as "chưa tới" (dimmed and labeled), not as zero.
-- Include a visually hidden list of all 12 values for screen readers.
+- Months after today, while the period is in progress, are shown as "chưa tới" (dimmed and labeled), not as zero.
+- Include a visually hidden list of all the values for screen readers.
 
 ### 05. Thói quen ăn trưa
 
-- **Heatmap:** 12 small month calendars, 7 columns each, laid out 3 per row on mobile and 4 or 6 per row on desktop.
+- **Heatmap:** 11 small month calendars (January to November), 7 columns each, laid out 3 per row on mobile and 4 or 6 per row on desktop.
 - Each day cell has one of three states:
   - not a service day: faint;
   - service day without an order: outlined;
@@ -293,13 +293,15 @@ Each section takes roughly one mobile viewport and uses its own composition: lar
 - Include a legend and accessible labels.
 - Stats:
   - active days;
-  - **longest streak** of service days (D2), with its start and end dates;
+  - **longest streak** of service days (D2), with its start and end dates, labeled "Chuỗi đặt cơm dài nhất";
   - **most common weekday**, measured by order days (all ties listed);
   - **usual order time**: the median `createdAt` time of day in Vietnam time, e.g. "Bạn thường chốt món lúc 10:34".
 
 ### 06. Tính cách ăn trưa
 
 One deterministic personality from structured data only. Rules are checked **in this priority order**; the first match wins.
+
+The card starts face down ("Bấm để lật thẻ"); pressing it flips the card over to show the personality (`FlipReveal` in `src/components/recap/motion.tsx`).
 
 | # | Personality | Rule | Users (sim.) |
 | --- | --- | --- | --- |
@@ -317,7 +319,7 @@ One deterministic personality from structured data only. Rules are checked **in 
   - "Chim sớm" by clock time: order times are too close together (3.6). It is replaced by "Người mở hàng".
 - **Sparse users** get a neutral state instead: "Đang làm quen với khẩu vị của bạn".
 - No rules based on guessing categories from food names.
-- Before launch (after 2026-12-31), re-run the same simulation on the full year. If one personality goes above about 40% of users, adjust that threshold and update this table.
+- Before launch, re-run the same simulation on the complete January–November data. That data is final since 2026-11-30, so the re-run can happen now. If one personality goes above about 40% of users, adjust that threshold and update this table.
 
 ### 07. Giải thưởng
 
@@ -342,6 +344,7 @@ The whole section is hidden for sparse users.
 
 - One summary line built from computed facts.
 - A designed on-page recap card: name, year, three headline numbers, personality.
+- No link back to the order page (removed 2026-12-09); the wish wall follows.
 - No share or download buttons until that feature exists.
 
 ## 7. Calculation definitions
@@ -350,7 +353,7 @@ All metrics live in pure, unit-tested functions; never compute them in JSX. Ever
 
 | Metric | Definition |
 | --- | --- |
-| `meta` | `{ year, asOfDate, isYearComplete, isSparse }` |
+| `meta` | `{ year, lastMonth, asOfDate, isComplete, isSparse }` |
 | `totalOrders` | the user's orders with `date` in the year range |
 | `totalOrderDays` | distinct `orderDateKey` |
 | `totalOrderValue` | sum of `price` |
@@ -507,7 +510,7 @@ Visual direction: **warm scrapbook + bold editorial**.
 | No Prisma profile | "Chưa tìm thấy hồ sơ đặt cơm của bạn", with a re-login link and a suggestion to contact the Daily Lunch admin |
 | No orders in the year | a friendly year-specific empty recap (cover + message), no charts, and the linking hint from 8.5 |
 | Sparse (5.8) | numbers, favorite food, timeline and heatmap only |
-| Year in progress | "Tính đến dd/MM/yyyy" label; future months shown as "chưa tới" |
+| Period in progress (before 30 November ends) | the cover chip ends at today; future months shown as "chưa tới" |
 | No favorite food | friendly message in section 03 |
 | Database error | `error.tsx` with a retry; details logged on the server |
 
@@ -527,12 +530,12 @@ Add `vitest` as a dev dependency and an `npm test` script. Tests cover pure func
 6. `topFoods` ranks ties deterministically, including a tie for the third podium place.
 7. Name normalization merges case and whitespace variants and keeps the most common spelling.
 8. Zero food selections give a `null` share.
-9. Monthly stats always have 12 entries, zero months included; future months are flagged when the year is in progress.
+9. Monthly stats always have 11 entries (January to November), zero months included; future months are flagged while the period is in progress.
 10. The highest-value month differs from the most active month.
 11. A streak over service days survives weekends and holidays.
 12. A streak breaks when the user skips a service day, and a streak across a month or year boundary is counted correctly.
 13. Leap year (2028) heatmap and range.
-14. Year range: `2025-12-31` and `2027-01-01` keys are excluded; `2026-01-01` and `2026-12-31` are included.
+14. Period range: `2025-12-31` and `2026-12-01` keys are excluded; `2026-01-01` and `2026-11-30` are included. The database queries use the same half-open range (`recapRange`), so team figures stop at November too.
 15. Date keys are read in UTC: the same results with `TZ=UTC` and `TZ=Asia/Ho_Chi_Minh` (run the suite under both).
 16. Prices of 10k, 30k, 35k and 40k sum exactly.
 17. Personality rule boundaries (just below and at each threshold), priority order, and sparse → `null`.
@@ -657,7 +660,7 @@ Reveals, count-ups, bar growth, heatmap highlights, reduced-motion fallback.
 - Test results and the manual checklist.
 - A privacy review of the client payload: check the RSC props for any other user's data.
 - Confirmation that no schema change happened and that the only data writes were admin-confirmed links.
-- After 2026-12-31, re-run the personality simulation on the full year (6.06).
+- Re-run the personality simulation on the complete January–November data (6.06).
 - Short release notes with known limitations.
 
 **Status (2026-12-08):** done by the agent, except the items left to the admin and the re-run after 2026-12-31.
@@ -680,7 +683,7 @@ Reveals, count-ups, bar growth, heatmap highlights, reduced-motion fallback.
   2. Open `/recap/2026` with an account that has no orders this year and see the empty state with the linking hint.
   3. If the owner of the legacy non-UUID row signs in, check that they see their own recap (email fallback, 5.4).
   4. Turn on reduced motion on a phone: values appear at once, nothing moves.
-  5. After 2026-12-31, run the full-year personality simulation (6.06) and adjust any threshold that puts more than about 40% of users in one personality.
+  5. Run the personality simulation on the complete January–November data (6.06) and adjust any threshold that puts more than about 40% of users in one personality.
 - **Optional, needs the admin's approval:** a read-only run on live data that renders the recap of every user with orders and scans the HTML for any other user's name, `shortName`, email or ID.
 
 ### Addition: background music (2026-12-09)
@@ -733,7 +736,7 @@ Requested by the admin: a small block at the end of the recap where people leave
   - **The sky:**
     - 7 bubbles fly at once (4 on phones), on a 21 s CSS loop with even spacing;
     - when a bubble leaves the top, its slot takes the next wish in the queue that is not already flying, so every wish gets a turn;
-    - hovering the sky or pressing "Dừng lại đọc" pauses it.
+    - only the "Dừng lại đọc" button pauses it. Hovering used to pause it too; that was removed on 2026-12-09 because the bubbles stuttered whenever the pointer crossed the wall.
   - **Reduced motion:** a still cloud of the newest 7.
   - **Screen readers:** the sky is decorative; the list under "Đọc tất cả N lời chúc" has every wish.
   - **The form:**
@@ -753,6 +756,37 @@ Requested by the admin: a small block at the end of the recap where people leave
 - **Release steps:** the table and RLS are already in production (2026-12-09), so only the deploy is left. For a new environment: run `npx prisma db push`, then `ALTER TABLE "RecapWish" ENABLE ROW LEVEL SECURITY;`, then deploy.
 - `/recap/[year]` first-load JS: 196 kB → 201 kB.
 
+### Addition: feedback round (2026-12-09)
+
+The admin's feedback after trying the preview:
+
+- **Period:**
+  - the recap counts 1 January to 30 November only. One constant (`RECAP_LAST_MONTH = 11`) drives both the database range (`recapRange`) and the calculation (`recapLastDay`), so the user's orders and every team figure stop at the same day;
+  - the timeline and the heatmap show 11 months;
+  - the cover always states the period.
+- **Copy:**
+  - "Hành trình 12 tháng" is now "Hành trình <year>";
+  - the streak stat is now "Chuỗi đặt cơm dài nhất".
+- **Personality:** a face-down card that flips over when pressed.
+  - The revealed side is inert and hidden from screen readers until then.
+  - Focus moves to it after the flip.
+  - Under reduced motion it switches without the turn.
+- **Closing:** the "Về trang đặt cơm hôm nay" link is gone.
+- **Wish wall:** hovering no longer pauses the bubbles; only "Dừng lại đọc" does.
+- **Navbar, mobile menu only** (`src/components/NavBar.tsx`):
+  - a "Trang chủ" row comes first, because phones hide the logo link;
+  - the "Chế độ tối" row is gone, since the theme toggle stays in the top bar.
+- **Checked:**
+  - unit tests for the period bounds;
+  - headless Chrome on a temporary fixture-only route, since deleted, with fixture orders running into December:
+    - the cover chip reads "Số liệu từ 01/01 đến 30/11/2026";
+    - 11 bars and 11 calendars, with no December cell;
+    - the new labels;
+    - the flip, with and without reduced motion: expanded state, inert faces and focus;
+    - no closing link;
+    - hover leaves the bubbles running and the button pauses them;
+    - the mobile menu reads "Trang chủ, Recap 2026, …" without "Chế độ tối".
+
 ## 14. Acceptance criteria
 
 Status as of 2026-12-08 (Phase 5):
@@ -764,9 +798,9 @@ Status as of 2026-12-08 (Phase 5):
 - [x] Total order value sums the stored prices and is labeled as order value, not payment.
 - [x] Orders, order days and food selections are separate; 10k orders are handled as in 5.3.
 - [x] Favorite foods handle ties and empty data; names are normalized.
-- [x] Monthly chart always has 12 months, with future months marked in a year in progress.
+- [x] Monthly chart always has January to November, with future months marked while the period is in progress.
 - [x] The streak uses service days; weekday and streak rules are tested.
-- [ ] Personality and awards are deterministic, calibrated, and hidden for sparse users. *Deterministic and hidden: done. Calibration is final only after the full-year re-run (after 2026-12-31).*
+- [ ] Personality and awards are deterministic, calibrated, and hidden for sparse users. *Deterministic and hidden: done. Calibration is final only after the re-run on the complete January–November data.*
 - [x] All states in Section 10 are implemented.
 - [x] Works on mobile, in light and dark theme, and with reduced motion. *Headless checks plus the admin's look before the Phase 4 commit.*
 - [x] Navbar link and banner appear only during the promo window.

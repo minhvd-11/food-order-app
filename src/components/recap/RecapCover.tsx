@@ -61,17 +61,16 @@ export function RecapCover({
           {intro}
         </p>
 
-        {!meta.isYearComplete && (
-          <p
-            style={after(380)}
-            className={cn(
-              RISE,
-              "mt-4 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-red-800 ring-1 ring-red-200 dark:bg-white/10 dark:text-red-200 dark:ring-red-900",
-            )}
-          >
-            Tính đến {formatDate(meta.asOfDate)}
-          </p>
-        )}
+        {/* Always say which days count: December is left out (RECAP_LAST_MONTH) */}
+        <p
+          style={after(380)}
+          className={cn(
+            RISE,
+            "mt-4 inline-block rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-red-800 ring-1 ring-red-200 dark:bg-white/10 dark:text-red-200 dark:ring-red-900",
+          )}
+        >
+          Số liệu từ 01/01 đến {formatDate(meta.asOfDate)}
+        </p>
 
         <div>
           <MusicButton style={after(450)} className={cn(RISE, "mt-8")} />

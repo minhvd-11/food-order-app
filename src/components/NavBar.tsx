@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import { useUser } from "@/contexts/UserContext";
-import { BarChart2, FilePlus, LogOut, Search, Menu, Sparkles, X } from "lucide-react";
+import { BarChart2, FilePlus, House, LogOut, Search, Menu, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useRecapPromo } from "@/components/recap/RecapPromo";
 import { RECAP_PATH, RECAP_PROMO } from "@/lib/recap/promo";
@@ -20,6 +20,9 @@ const navLinks = [
     icon: <BarChart2 size={18} />,
   },
 ];
+
+// Phones have no logo link to the home page, so the mobile menu starts with one
+const homeLink = { href: "/", label: "Trang chủ", icon: <House size={18} /> };
 
 const recapLink = {
   href: RECAP_PATH,
@@ -143,7 +146,7 @@ export function Navbar() {
           )}
         >
           <div className="flex flex-col p-4 gap-3">
-            {links.map((link) => (
+            {[homeLink, ...links].map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -159,13 +162,6 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
-
-            <div className="flex items-center justify-between px-2 pt-2 border-t border-gray-100 dark:border-neutral-800">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Chế độ tối
-              </span>
-              <ThemeToggle />
-            </div>
           </div>
         </div>
       )}

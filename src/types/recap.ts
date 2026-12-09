@@ -42,7 +42,7 @@ export interface RankedFood {
 }
 
 export interface MonthStat {
-  month: number; // 1–12
+  month: number; // 1 to meta.lastMonth
   orderDays: number;
   orders: number;
   value: number;
@@ -73,8 +73,12 @@ export type RecapAward =
 export interface RecapData {
   meta: {
     year: number;
+    /** The recap covers January to this month (RECAP_LAST_MONTH) */
+    lastMonth: number;
+    /** The last day counted: today while the period runs, else its last day */
     asOfDate: string;
-    isYearComplete: boolean;
+    /** Every month the recap covers is over */
+    isComplete: boolean;
     isSparse: boolean;
   };
   totals: {

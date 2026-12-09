@@ -55,7 +55,7 @@ export function HabitHeatmap({
   const inStreak = (key: string) =>
     !!longestStreak && key >= longestStreak.start && key <= longestStreak.end;
 
-  const months = Array.from({ length: 12 }, (_, index) => {
+  const months = Array.from({ length: meta.lastMonth }, (_, index) => {
     const month = index + 1;
     const prefix = `${year}-${String(month).padStart(2, "0")}`;
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -88,7 +88,7 @@ export function HabitHeatmap({
   const stats = [
     { label: "Ngày ăn", value: <CountUp value={totals.orderDays} /> },
     longestStreak && {
-      label: "Chuỗi ngày bếp mở liền",
+      label: "Chuỗi đặt cơm dài nhất",
       value: (
         <>
           <CountUp value={longestStreak.length} /> ngày

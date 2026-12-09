@@ -37,8 +37,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { WishView } from "@/types/recap";
 
-const PAUSE =
-  "group-hover:[animation-play-state:paused] group-data-[paused=true]:[animation-play-state:paused]";
+// Only the "Dừng lại đọc" button pauses the sky: hovering it would make the
+// bubbles stutter every time the pointer crosses the wall
+const PAUSE = "group-data-[paused=true]:[animation-play-state:paused]";
 const PANEL =
   "rounded-[2rem] bg-linear-to-b from-white/75 to-white/20 ring-1 ring-[#3B1512]/10 dark:from-white/[0.06] dark:to-transparent dark:ring-white/10";
 

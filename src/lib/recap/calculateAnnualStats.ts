@@ -12,6 +12,7 @@ import type {
 import { foodKey, rankFoods, withoutKey } from "./foodName";
 import { pickPersonality } from "./personality";
 import { isoWeekday, vietnamMinutesOfDay } from "./time";
+import { RECAP_LAST_MONTH, recapLastDay } from "./year";
 
 /** Fewer order days than this: no personality, awards or team percentile */
 export const SPARSE_ORDER_DAYS = 10;
@@ -29,13 +30,14 @@ type KeyedOrder = RecapOrderInput & { key: string };
 
 /**
  * Turns one user's orders for a year (plus a few team aggregates) into the
- * recap. Pure: "today" comes in through the input, never from the clock.
+ * recap, January to November (RECAP_LAST_MONTH). Pure: "today" comes in
+ * through the input, never from the clock.
  */
 export function calculateAnnualStats(input: RecapInput): RecapData {
   const { year, today } = input;
-  const lastDay = `${year}-12-31`;
-  const isYearComplete = today > lastDay;
-  const asOfDate = isYearComplete ? lastDay : today;
+  const lastDay = recapLastDay(year);
+  const isComplete = today > lastDay;
+  const asOfDate = isComplete ? lastDay : today;
   const inRecap = (key: string) => key.startsWith(`${year}-`) && key <= asOfDate;
 
   const orders: KeyedOrder[] = input.orders
@@ -67,7 +69,7 @@ export function calculateAnnualStats(input: RecapInput): RecapData {
   const favoriteFoodShare = ratio(rankedFoods[0]?.count ?? 0, foodNames.length);
 
   // ---- Months and weekdays ----
-  const months: MonthStat[] = Array.from({ length: 12 }, (_, index) => {
+  const months: MonthStat[] = Array.from({ length: RECAP_LAST_MONTH }, (_, index) => {
     const month = index + 1;
     const prefix = `${year}-${String(month).padStart(2, "0")}-`;
     const inMonth = orders.filter((order) => order.key.startsWith(prefix));
@@ -187,7 +189,7 @@ export function calculateAnnualStats(input: RecapInput): RecapData {
   const userTop3 = new Set(rankedFoods.slice(0, 3).map((food) => food.key));
 
   return {
-    meta: { year, asOfDate, isYearComplete, isSparse },
+    meta: { year, lastMonth: RECAP_LAST_MONTH, asOfDate, isComplete, isSparse },
     totals: {
       orders: orders.length,
       orderDays,
