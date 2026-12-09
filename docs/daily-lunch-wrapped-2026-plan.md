@@ -241,7 +241,7 @@ A **service day** is a date with at least one order from anyone in the year, up 
   - Below 50%, show a neutral line instead: "Bạn góp mặt N/M ngày bếp mở".
 - **`teamFavoriteFoods`:** the most-selected normalized food name across all users in the year, with its count, plus whether it is in the user's top 3.
 - **`openingDays`:** the number of service days on which this user placed the first order of the day (earliest `createdAt`). Compute it on the server; only the user's own count reaches the client.
-- Never send per-user rows, IDs, names or other users' counts to the client.
+- Never send per-user rows, IDs, names or other users' counts to the client. The one exception is the wish wall (see "Addition: wish wall"): a wish is shown with its author's name and avatar, which the author agrees to when posting.
 
 ### 5.8 Sparse data
 
@@ -708,6 +708,51 @@ Requested by the admin after Phase 5: music can be turned on from the recap and 
   - no console errors.
 - `/recap/[year]` first-load JS: 185 kB → 196 kB.
 
+### Addition: wish wall (2026-12-09)
+
+Requested by the admin: a small block at the end of the recap where people leave a short wish or a few words about the year. Other people's wishes float up as bubbles with their avatar.
+
+- **Decisions:**
+  - the bubbles rise inside the last block only, above the form, and do not cover other sections;
+  - this needs a new table. At the admin's request the agent pushed it to production on 2026-12-09, after previewing the diff (only the new table). It then enabled RLS and checked the catalog: RLS on, no policies, the app's role owns the table, and there is no drift left.
+- **Data** (`RecapWish` in `prisma/schema.prisma`, SQL in `prisma/migrations/20261209000000_add_recap_wish/`):
+  - one wish per user per year (unique `userId`, `year`); sending again replaces it;
+  - deleted with the user (cascade);
+  - RLS is on with no policies, so Supabase's Data API cannot read or write the table; Prisma, as the owner, is not affected.
+- **Rules** (`src/lib/recap/wish.ts`, unit-tested):
+  - at most 100 visible characters, counted as graphemes so an emoji or "ệ" counts as one;
+  - stored as one tidy line: NFC, spaces collapsed, control and bidi characters removed;
+  - only Google profile photos (`lh3.googleusercontent.com`, the one host `next.config.ts` allows) reach the client; any other avatar shows the first letter of the name.
+- **Server** (`src/app/recap/[year]/actions.ts`, `src/lib/prisma/recapWish.ts`):
+  - server actions `submitWish`, `deleteMyWish` and `deleteWishAsAdmin`. Each checks its arguments and takes identity only from the session, through `getRecapViewer` (`src/lib/recap/viewer.ts`), which the page uses too;
+  - posting needs a profile, as viewing the recap does;
+  - an order admin (`src/lib/orderAdmin.ts`) can remove any wish of that year; each removal logs the admin's email and the wish ID;
+  - the page loads the newest 200 wishes. If that fails, for example before the table exists, the block says the wall is resting and the rest of the recap still works.
+- **Client payload:** each wish carries its ID, message, author name, a checked avatar URL and a `mine` flag. It never carries a user ID or email.
+- **UI** (`src/components/recap/RecapWishes.tsx`, `WishWall.tsx`): section "Lời chúc" in the blush tone, last for every user, including those without orders.
+  - **The sky:**
+    - 7 bubbles fly at once (4 on phones), on a 21 s CSS loop with even spacing;
+    - when a bubble leaves the top, its slot takes the next wish in the queue that is not already flying, so every wish gets a turn;
+    - hovering the sky or pressing "Dừng lại đọc" pauses it.
+  - **Reduced motion:** a still cloud of the newest 7.
+  - **Screen readers:** the sky is decorative; the list under "Đọc tất cả N lời chúc" has every wish.
+  - **The form:**
+    - a live counter;
+    - Enter sends, except while a Vietnamese input method is still composing;
+    - the note under it says the wish is shown with the author's name and avatar.
+  - **Own wish:** shown as a card with "Sửa" and "Xoá". Admins get a delete button per wish in the list.
+- **Checked:**
+  - unit tests for the rules and the queue;
+  - a render check of all scenarios, including that a `<script>` in a message stays text;
+  - headless Chrome on a temporary fixture-only route, since deleted. Nothing was sent:
+    - bubbles rotate with no duplicates in view, and pause;
+    - editing pre-fills the form and cancelling works;
+    - the counter and the over-limit state work;
+    - phone, reduced motion, dark, empty and unavailable states all render;
+    - no hydration errors.
+- **Release steps:** the table and RLS are already in production (2026-12-09), so only the deploy is left. For a new environment: run `npx prisma db push`, then `ALTER TABLE "RecapWish" ENABLE ROW LEVEL SECURITY;`, then deploy.
+- `/recap/[year]` first-load JS: 196 kB → 201 kB.
+
 ## 14. Acceptance criteria
 
 Status as of 2026-12-08 (Phase 5):
@@ -728,7 +773,7 @@ Status as of 2026-12-08 (Phase 5):
 - [x] The linking tool is admin-only, refuses same-day conflicts, moves orders and deletes the guest row in one transaction, and logs an audit line.
 - [ ] A signed-in owner of the legacy non-UUID row sees their recap through the confirmed-email fallback. *Unit-tested; needs that person to sign in (checklist item 3).*
 - [x] `npm test` and `npm run build` pass.
-- [x] No schema change; the only production data writes are links confirmed by the admin; no unrelated order or payment behavior changed.
+- [x] No schema change; the only production data writes are links confirmed by the admin; no unrelated order or payment behavior changed. *Superseded by the wish wall: one new table, `RecapWish`, and writes limited to each user's own wish plus admin removals.*
 
 ## 15. Known limitations and follow-ups
 
@@ -739,7 +784,9 @@ Status as of 2026-12-08 (Phase 5):
 - **Public order history.** Existing order APIs expose history without sign-in (3.5).
 - **Early-morning orders.** Orders placed 00:00–07:00 Vietnam time are keyed to the previous day.
 - **Link race.** `Order` has no unique (`userId`, `date`), so an order the target places between the conflict check and the move can leave two orders on one day. The window is a few milliseconds and the admin runs links by hand; link at a quiet time.
-- **Bundle size.** `/recap/[year]` first-load JS is 185 kB, about 47 kB of it `motion`.
+- **Bundle size.** `/recap/[year]` first-load JS is 201 kB, about 47 kB of it `motion`.
+- **Wish moderation is after the fact.** Wishes appear as soon as they are sent; an admin removes unwanted ones from the list. There is no word filter.
+- **Supabase Data API on older tables.** The new table has RLS. The older tables were created without it; whether the Data API can reach them has not been checked.
 
 ## 16. Instructions to the coding agent
 
@@ -748,7 +795,7 @@ Status as of 2026-12-08 (Phase 5):
 3. Follow existing conventions; reuse the components listed in 3.1.
 4. No new dependencies other than Vitest (dev). Do not use `framer-motion` in new code.
 5. **Never call order write routes or the link POST yourself**: the local `.env` is the live database. Run database queries only with the user's approval, and only read-only.
-6. No schema changes, migrations, `db push` or bulk data rewrites. The only writes this feature adds are admin-confirmed links (8.5).
-7. Do not send other users' data to the client or the recap card. The only server log with personal data is the link audit line.
+6. No schema changes, migrations, `db push` or bulk data rewrites beyond the `RecapWish` table, which the admin pushes. The only writes this feature adds are admin-confirmed links (8.5) and each user's own wish. Never send a wish while testing locally: use fixtures.
+7. Do not send other users' data to the client or the recap card, except wishes on the wish wall. The only server logs with personal data are the link audit line and the wish removal line.
 8. Keep calculations in pure functions; components only present.
 9. Never describe order value as money paid.

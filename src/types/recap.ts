@@ -115,3 +115,18 @@ export interface RecapData {
     favoriteInUserTop3: boolean;
   };
 }
+
+/**
+ * A wish as the wall shows it. Wishes are public to everyone who opens the
+ * recap by design, so this carries the author's name and avatar, but never
+ * their user ID or email.
+ */
+export interface WishView {
+  id: string;
+  message: string;
+  name: string;
+  /** Only set for hosts the wall can load (see wallAvatarUrl) */
+  avatarUrl: string | null;
+  /** Written by the person viewing the page */
+  mine: boolean;
+}

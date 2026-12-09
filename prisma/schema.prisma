@@ -25,13 +25,14 @@ model DayFood {
 }
 
 model User {
-  id        String   @id
-  name      String
-  shortName String   @unique
-  email     String?  @unique
-  avatarUrl String?
-  createdAt DateTime @default(now())
-  orders    Order[]
+  id          String      @id
+  name        String
+  shortName   String      @unique
+  email       String?     @unique
+  avatarUrl   String?
+  createdAt   DateTime    @default(now())
+  orders      Order[]
+  recapWishes RecapWish[]
 }
 
 model Order {
@@ -73,4 +74,20 @@ model ChatSubscriber {
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// A short wish or note left at the end of someone's annual recap: one per
+/// user per year. It is shown with their name and avatar to everyone who
+/// opens that year's recap; the author or an order admin can delete it.
+model RecapWish {
+  id        String   @id @default(cuid())
+  userId    String
+  year      Int
+  message   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@index([year, updatedAt])
 }

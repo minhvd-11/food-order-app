@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { RecapData } from "@/types/recap";
+import type { RecapData, WishView } from "@/types/recap";
 import { FoodPersonality } from "./FoodPersonality";
 import { FoodPodium } from "./FoodPodium";
 import { HabitHeatmap } from "./HabitHeatmap";
@@ -10,6 +10,7 @@ import { RecapClosing } from "./RecapClosing";
 import { RecapCover } from "./RecapCover";
 import { RecapNumbers } from "./RecapNumbers";
 import { RecapSection } from "./RecapSection";
+import { RecapWishes } from "./RecapWishes";
 import { SpecialAwards } from "./SpecialAwards";
 
 /** The whole recap: the cover, then one section per part of the story */
@@ -17,10 +18,16 @@ export function RecapStory({
   name,
   avatarUrl,
   recap,
+  wishes,
+  canModerate,
 }: {
   name: string;
   avatarUrl: string | null;
   recap: RecapData;
+  /** null when the wall could not be loaded */
+  wishes: WishView[] | null;
+  /** The viewer may remove anyone's wish */
+  canModerate: boolean;
 }) {
   const hasOrders = recap.totals.orders > 0;
 
@@ -66,6 +73,14 @@ export function RecapStory({
           render: (e) => <NoOrders eyebrow={e} year={recap.meta.year} />,
         },
       ];
+
+  // Everyone can leave a wish, with or without orders this year
+  parts.push({
+    label: "Lời chúc",
+    render: (e) => (
+      <RecapWishes eyebrow={e} year={recap.meta.year} wishes={wishes} canModerate={canModerate} />
+    ),
+  });
 
   return (
     <RecapMotion>
