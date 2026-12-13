@@ -6,19 +6,27 @@ import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import { useUser } from "@/contexts/UserContext";
-import { BarChart2, FilePlus, House, LogOut, Search, Menu, Sparkles, X } from "lucide-react";
+import { BarChart2, FilePlus, House, LogOut, Search, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useRecapPromo } from "@/components/recap/RecapPromo";
 import { RECAP_PATH, RECAP_PROMO } from "@/lib/recap/promo";
 
 const navLinks = [
   { href: "/orders", label: "Tra cứu đơn", icon: <Search size={18} /> },
+];
+
+// Shown to admins only; the pages and their APIs check access themselves
+const adminLinks = [
   { href: "/admin/parse", label: "Tạo thực đơn", icon: <FilePlus size={18} /> },
   {
     href: "/manage",
     label: "Thống kê đơn",
     icon: <BarChart2 size={18} />,
   },
+];
+
+const ownerLinks = [
+  { href: "/admin/roles", label: "Phân quyền", icon: <ShieldCheck size={18} /> },
 ];
 
 // Phones have no logo link to the home page, so the mobile menu starts with one
@@ -31,9 +39,15 @@ const recapLink = {
 };
 
 export function Navbar() {
-  const { userMetadata, loading } = useUser();
+  const { userMetadata, loading, isAdmin, isOwner } = useUser();
   const pathname = usePathname();
-  const links = useRecapPromo() ? [recapLink, ...navLinks] : navLinks;
+  const showRecap = useRecapPromo();
+  const links = [
+    ...(showRecap ? [recapLink] : []),
+    ...navLinks,
+    ...(isAdmin ? adminLinks : []),
+    ...(isOwner ? ownerLinks : []),
+  ];
 
   const [mobileOpen, setMobileOpen] = useState(false);
 

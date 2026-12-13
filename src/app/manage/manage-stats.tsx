@@ -30,7 +30,7 @@ const normalize = (text: string) =>
     .replace(/đ/gi, "d")
     .toLowerCase();
 
-export default function AdminManagePage() {
+export default function ManageStats() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [data, setData] = useState<{
     month: string;

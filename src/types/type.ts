@@ -53,6 +53,7 @@ export interface OrderItem {
 
 export interface FoodOrder {
   id: string;
+  userId?: string;
   userShortName: string;
   userName: string;
   foodNames: string[];

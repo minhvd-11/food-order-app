@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { orderDay } from "@/lib/orderDate";
 import { notifyOrderCreated } from "@/lib/chatNotifications";
+import { isOrderPrice, NO_TOPPING_PRICE } from "@/lib/orderPrices";
 
 type OrderRequest = {
   name: string;
@@ -12,17 +13,49 @@ type OrderRequest = {
 };
 
 const BASE_PRICE = 30000;
+const MAX_NAME_LENGTH = 100;
+const MAX_NOTE_LENGTH = 500;
+const MAX_FOODS = 20;
+
+const isShortText = (value: unknown, max: number) =>
+  typeof value === "string" && value.length <= max;
 
 export async function POST(req: Request) {
-  const { name, shortName, foodIds, note, price }: OrderRequest =
-    await req.json();
+  const { name, shortName, foodIds, note, price }: OrderRequest = await req
+    .json()
+    .catch(() => ({}));
 
   const finalPrice = price ?? BASE_PRICE;
 
+  // A name is always required: without one, findFirst({ where: { name } })
+  // below matched an arbitrary user and booked the order on their account
   if (
-    (!name || !Array.isArray(foodIds) || foodIds.length === 0) &&
-    price !== 10000
+    !isShortText(name, MAX_NAME_LENGTH) ||
+    !name.trim() ||
+    (shortName !== undefined && !isShortText(shortName, MAX_NAME_LENGTH)) ||
+    (note !== undefined && note !== null && !isShortText(note, MAX_NOTE_LENGTH))
   ) {
+    return NextResponse.json(
+      { message: "Thiếu tên hoặc thông tin không hợp lệ" },
+      { status: 400 }
+    );
+  }
+
+  if (!isOrderPrice(finalPrice)) {
+    return NextResponse.json(
+      { message: "Mức giá không hợp lệ" },
+      { status: 400 }
+    );
+  }
+
+  const validFoodIds =
+    foodIds === undefined ||
+    (Array.isArray(foodIds) &&
+      foodIds.length <= MAX_FOODS &&
+      foodIds.every((id) => typeof id === "string"));
+  const hasFoods = Array.isArray(foodIds) && foodIds.length > 0;
+
+  if (!validFoodIds || (!hasFoods && finalPrice !== NO_TOPPING_PRICE)) {
     return NextResponse.json(
       { message: "Thiếu tên hoặc món ăn" },
       { status: 400 }

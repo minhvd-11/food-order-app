@@ -2,7 +2,8 @@
 
 // Wishes on the recap wall. Every action takes its identity from the session
 // and checks its arguments itself: server actions are public endpoints.
-import { isOrderAdmin } from "@/lib/orderAdmin";
+import { getAccess } from "@/lib/auth/access";
+import { hasAccess } from "@/lib/roles";
 import { deleteOwnWish, deleteWishById, loadWishes, saveWish } from "@/lib/prisma/recapWish";
 import { vietnamDateKey } from "@/lib/recap/time";
 import { getRecapViewer } from "@/lib/recap/viewer";
@@ -52,10 +53,12 @@ export async function deleteMyWish(year: unknown): Promise<WishResult> {
   return run(who, () => deleteOwnWish(who.profileId, who.year));
 }
 
-/** Moderation by an order admin (src/lib/orderAdmin.ts) */
+/** Moderation by an admin (src/lib/roles.ts) */
 export async function deleteWishAsAdmin(year: unknown, id: unknown): Promise<WishResult> {
   const who = await author(year);
-  if (!who || !isOrderAdmin(who.email)) return { ok: false, error: "Bạn không có quyền xoá." };
+  if (!who || !hasAccess((await getAccess())?.level, "admin")) {
+    return { ok: false, error: "Bạn không có quyền xoá." };
+  }
   if (typeof id !== "string" || !id) return { ok: false, error: "Lời chúc không hợp lệ." };
   return run(who, async () => {
     await deleteWishById(id, who.year);

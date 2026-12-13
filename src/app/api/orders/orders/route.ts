@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
       {
         date,
         orders: orders.map((o) => ({
+          userId: o.userId,
           userShortName: o.user.shortName,
           userName: o.user.name,
           foodNames: o.items.map((i) => i.food.name),

@@ -1,6 +1,7 @@
 // app/api/admin/announce/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiAccess } from "@/lib/auth/access";
 import {
   buildLunchCard,
   ChatApiError,
@@ -101,6 +102,10 @@ async function announceToSubscribers(
 }
 
 export async function POST(req: NextRequest) {
+  // Posts to the whole company's Chat space and DMs every subscriber
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
+
   const chatBotConfigured = isChatBotConfigured();
 
   if (!GOOGLE_CHAT_WEBHOOK && !chatBotConfigured) {
@@ -117,12 +122,24 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { date, foods, time } = body;
 
-    if (!date || !Array.isArray(foods)) {
+    if (
+      !date ||
+      Number.isNaN(new Date(date).getTime()) ||
+      !Array.isArray(foods) ||
+      foods.length > 100 ||
+      !foods.every((food: unknown) => typeof food === "string") ||
+      (time !== undefined && (typeof time !== "string" || time.length > 50))
+    ) {
       return NextResponse.json(
         { error: "Invalid payload: date and foods required" },
         { status: 400 },
       );
     }
+
+    console.info(
+      "[announce] sent by",
+      JSON.stringify({ by: access.user.email, foods: foods.length }),
+    );
 
     const dateText = new Date(date).toLocaleDateString("vi-VN");
 

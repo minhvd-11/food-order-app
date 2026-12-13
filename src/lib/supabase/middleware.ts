@@ -35,10 +35,13 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // 🔒 Protect /admin routes
+  // 🔒 Protect /admin routes. Signing in is not enough: each admin page and API
+  // also checks the account's role (src/lib/auth/access.ts).
   if (!user && request.nextUrl.pathname.startsWith("/admin")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
 

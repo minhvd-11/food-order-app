@@ -11,7 +11,7 @@ function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-export default function AdminParsePage() {
+export default function ParseForm() {
   const [text, setText] = useState("");
   const [loadingToday, setLoadingToday] = useState(true);
   const [loadingParse, setLoadingParse] = useState(false);

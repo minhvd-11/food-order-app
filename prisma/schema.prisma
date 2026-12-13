@@ -24,12 +24,21 @@ model DayFood {
   @@unique([date, foodId])
 }
 
+/// What a signed-in account may do. The owner (OWNER_EMAIL in
+/// src/lib/roles.ts) is not stored here: it always has full access, and only
+/// the owner can change this column, from /admin/roles.
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
   id          String      @id
   name        String
   shortName   String      @unique
   email       String?     @unique
   avatarUrl   String?
+  role        Role        @default(USER)
   createdAt   DateTime    @default(now())
   orders      Order[]
   recapWishes RecapWish[]

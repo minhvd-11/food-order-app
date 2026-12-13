@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useUser } from "@/contexts/UserContext";
-import { isOrderAdmin } from "@/lib/orderAdmin";
 import { ClipboardList, Lock, LockOpen, Trash2, X } from "lucide-react";
 
 interface TodayOrderModalProps {
@@ -25,8 +24,11 @@ export function TodayOrderModal({
   const [showConfirm, setShowConfirm] = useState(false);
   const [lockLoading, setLockLoading] = useState(false);
 
-  const { user } = useUser();
-  const canManageLock = isOrderAdmin(user?.email);
+  const { user, isAdmin } = useUser();
+  const canManageLock = isAdmin;
+  // The server enforces the same rule: admins delete any order, others their own
+  const canDelete = (order: FoodOrder) =>
+    isAdmin || (!!user && order.userId === user.id);
 
   useEffect(() => {
     setMounted(true);
@@ -51,11 +53,15 @@ export function TodayOrderModal({
     const confirm = window.confirm("❗ Bạn có chắc muốn xóa đơn này?");
     if (!confirm) return;
 
-    await fetch(`/api/orders/manage-orders`, {
+    const res = await fetch(`/api/orders/manage-orders`, {
       method: "DELETE",
       body: JSON.stringify({ orderId }),
       headers: { "Content-Type": "application/json" },
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      toast.error(data?.message || "Không xoá được đơn");
+    }
 
     fetchTodayOrders();
   };
@@ -191,13 +197,15 @@ export function TodayOrderModal({
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => removeOrder(o.id)}
-                    aria-label="Xóa đơn"
-                    className="shrink-0 p-1.5 rounded-lg text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition"
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  {canDelete(o) && (
+                    <button
+                      onClick={() => removeOrder(o.id)}
+                      aria-label="Xóa đơn"
+                      className="shrink-0 p-1.5 rounded-lg text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { RecapNoProfile } from "@/components/recap/RecapNoProfile";
 import { RecapStory } from "@/components/recap/RecapStory";
-import { isOrderAdmin } from "@/lib/orderAdmin";
+import { getAccess } from "@/lib/auth/access";
+import { hasAccess } from "@/lib/roles";
 import { loadWishesSafely } from "@/lib/prisma/recapWish";
 import { getAnnualRecap } from "@/lib/recap/getAnnualRecap";
 import { vietnamDateKey } from "@/lib/recap/time";
@@ -28,12 +29,13 @@ export default async function RecapPage({ params }: Props) {
   // Identity comes only from the Supabase session, never from the URL
   const viewer = await getRecapViewer();
   if (!viewer) redirect(`/login?next=/recap/${year}`);
-  const { user, profile } = viewer;
+  const { profile } = viewer;
   if (!profile) return <RecapNoProfile year={year} />;
 
-  const [recap, wishes] = await Promise.all([
+  const [recap, wishes, access] = await Promise.all([
     getAnnualRecap(profile.id, year, now),
     loadWishesSafely(year, profile.id),
+    getAccess(),
   ]);
 
   return (
@@ -42,7 +44,7 @@ export default async function RecapPage({ params }: Props) {
       avatarUrl={profile.avatarUrl}
       recap={recap}
       wishes={wishes}
-      canModerate={isOrderAdmin(user.email)}
+      canModerate={hasAccess(access?.level, "admin")}
     />
   );
 }

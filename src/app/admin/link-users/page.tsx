@@ -1,19 +1,11 @@
-import { notFound, redirect } from "next/navigation";
 import { Link2 } from "lucide-react";
 import { PageBackground, PageHeader } from "@/components/PageLayout";
-import { isOrderAdmin } from "@/lib/orderAdmin";
+import { requirePageAccess } from "@/lib/auth/access";
 import { loadLinkCandidates } from "@/lib/prisma/guestLink";
-import { createClient } from "@/lib/supabase/server";
 import LinkUsersForm from "./link-users-form";
 
 export default async function LinkUsersPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-  if (!isOrderAdmin(user.email)) notFound();
+  await requirePageAccess("admin", "/admin/link-users");
 
   const { guests, targets } = await loadLinkCandidates();
 

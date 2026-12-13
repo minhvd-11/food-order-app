@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { orderDay, orderMonthRange } from "@/lib/orderDate";
+import { getAccess, requireApiAccess } from "@/lib/auth/access";
+import { hasAccess } from "@/lib/roles";
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
@@ -9,8 +11,11 @@ export async function GET(req: NextRequest) {
   const userId = url.searchParams.get("userId");
   const monthParam = url.searchParams.get("month");
 
-  // ===== CASE 3: Monthly summary grouped by user =====
+  // ===== CASE 3: Monthly summary grouped by user (admin stats, /manage) =====
   if (monthParam && !userId) {
+    const access = await requireApiAccess("admin");
+    if (access instanceof NextResponse) return access;
+
     const { start, end } = orderMonthRange(monthParam);
 
     const grouped = await prisma.order.groupBy({
@@ -100,21 +105,63 @@ export async function GET(req: NextRequest) {
   });
 }
 
+/** Deletes an order: admins may delete any, everyone else only their own */
 export async function DELETE(req: NextRequest) {
-  const { orderId } = await req.json();
-  if (!orderId)
+  const access = await getAccess();
+  if (!access) {
+    return NextResponse.json(
+      { message: "Bạn cần đăng nhập để xoá đơn" },
+      { status: 401 },
+    );
+  }
+
+  const { orderId } = (await req.json().catch(() => ({}))) as {
+    orderId?: unknown;
+  };
+  if (typeof orderId !== "string" || !orderId)
     return NextResponse.json({ error: "orderId required" }, { status: 400 });
 
-  await prisma.orderItem.deleteMany({ where: { orderId } });
-  await prisma.order.delete({ where: { id: orderId } });
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { userId: true },
+  });
+  if (!order) {
+    return NextResponse.json({ message: "Không tìm thấy đơn" }, { status: 404 });
+  }
+  // Profiles of Google accounts share the Supabase user id (syncUserWithPrisma)
+  if (!hasAccess(access.level, "admin") && order.userId !== access.user.id) {
+    return NextResponse.json(
+      { message: "Bạn chỉ có thể xoá đơn của chính mình" },
+      { status: 403 },
+    );
+  }
 
+  await prisma.$transaction([
+    prisma.orderItem.deleteMany({ where: { orderId } }),
+    prisma.order.delete({ where: { id: orderId } }),
+  ]);
+
+  console.info(
+    "[orders] deleted",
+    JSON.stringify({ by: access.user.email, orderId }),
+  );
   return NextResponse.json({ success: true });
 }
 
+/** Replaces a user's order for a day. Admins only. */
 export async function POST(req: Request) {
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
+
   const { shortName, date, foodIds } = await req.json();
 
-  if (!shortName || !date || !Array.isArray(foodIds)) {
+  if (
+    typeof shortName !== "string" ||
+    !shortName ||
+    !date ||
+    !Array.isArray(foodIds) ||
+    !foodIds.every((id: unknown) => typeof id === "string")
+  ) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
 

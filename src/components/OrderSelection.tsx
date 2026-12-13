@@ -5,33 +5,13 @@ import { FoodWheelModal, SketchyButton, TodayOrderModal } from "@/components";
 import { useCartStore } from "@/store/useCartStore";
 import { Button, Card } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { Food, OrderPrice, OrderPriceTierType, User } from "@/types";
+import { Food, User } from "@/types";
+import { ORDER_PRICES } from "@/lib/orderPrices";
 import { useUser } from "@/contexts/UserContext";
 import { ChevronDown, Lock } from "lucide-react";
 import { toast } from "sonner";
 
-const priceOptions: OrderPrice[] = [
-  {
-    priceTier: OrderPriceTierType.NO_TOPPING_PRICE,
-    label: "Thuần Cơm",
-    value: 10000,
-  },
-  {
-    priceTier: OrderPriceTierType.BASIC_PRICE,
-    label: "Cơ bản",
-    value: 30000,
-  },
-  {
-    priceTier: OrderPriceTierType.EXTRA_PLUS_PRICE,
-    label: "Hơi no",
-    value: 35000,
-  },
-  {
-    priceTier: OrderPriceTierType.PROMAX_PRICE,
-    label: "Ngập mồm",
-    value: 40000,
-  },
-];
+const priceOptions = ORDER_PRICES;
 
 const noteOptions = ["thêm lạc", "nhiều cơm", "ít cơm", "thêm cà"];
 
@@ -51,7 +31,7 @@ export const OrderSelection = () => {
     addItems,
   } = useCartStore();
 
-  const { userMetadata } = useUser();
+  const { user: authUser } = useUser();
 
   const [foods, setFoods] = useState<Food[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -88,15 +68,17 @@ export const OrderSelection = () => {
     fetchData();
   }, []);
 
+  // Preselect the signed-in person: a Google account's profile shares its
+  // Supabase user id (/api/users no longer returns emails)
   useEffect(() => {
-    if (userMetadata?.email && users.length > 0 && !guestName) {
-      const matchedUser = users.find((u) => u.email === userMetadata.email);
+    if (authUser?.id && users.length > 0 && !guestName) {
+      const matchedUser = users.find((u) => u.id === authUser.id);
       if (matchedUser) {
         setGuestName(matchedUser.name);
         setShortName(matchedUser.shortName || "");
       }
     }
-  }, [userMetadata?.email, users, guestName, setGuestName, setShortName]);
+  }, [authUser?.id, users, guestName, setGuestName, setShortName]);
 
   return (
     <section className="max-w-4xl mx-auto p-6 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md rounded-2xl shadow-xl border border-red-100 dark:border-neutral-800 relative z-10 my-8">

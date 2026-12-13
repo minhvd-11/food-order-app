@@ -1,8 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { orderDay } from "@/lib/orderDate";
-import { createClient } from "@/lib/supabase/server";
-import { isOrderAdmin } from "@/lib/orderAdmin";
+import { requireApiAccess } from "@/lib/auth/access";
 
 /** Whether today's ordering is locked ("đã chốt đơn"). */
 export async function GET() {
@@ -11,20 +10,15 @@ export async function GET() {
   return NextResponse.json({ locked: !!lock });
 }
 
-/** Lock or reopen today's ordering. Only order admins may call this. */
+/** Lock or reopen today's ordering. Only admins may call this. */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  const email = data.user?.email;
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
+  const email = access.user.email ?? access.user.id;
 
-  if (!isOrderAdmin(email)) {
-    return NextResponse.json(
-      { message: "Bạn không có quyền chốt/mở lại đơn" },
-      { status: 403 },
-    );
-  }
-
-  const { locked } = (await req.json()) as { locked?: boolean };
+  const { locked } = (await req.json().catch(() => ({}))) as {
+    locked?: boolean;
+  };
 
   if (typeof locked !== "boolean") {
     return NextResponse.json(

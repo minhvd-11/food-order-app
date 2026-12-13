@@ -1,25 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isOrderAdmin } from "@/lib/orderAdmin";
+import { requireApiAccess } from "@/lib/auth/access";
 import { linkGuest, previewLink } from "@/lib/prisma/guestLink";
-import { createClient } from "@/lib/supabase/server";
-
-const forbidden = () =>
-  NextResponse.json(
-    { message: "Bạn không có quyền nối hồ sơ" },
-    { status: 403 },
-  );
-
-/** The signed-in admin's email, or null for anyone else */
-async function adminEmail() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  const email = data.user?.email;
-  return email && isOrderAdmin(email) ? email : null;
-}
 
 /** Preview: how many orders would move, and any same-day conflicts */
 export async function GET(req: NextRequest) {
-  if (!(await adminEmail())) return forbidden();
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
 
   const guestId = req.nextUrl.searchParams.get("guestId");
   const targetId = req.nextUrl.searchParams.get("targetId");
@@ -35,8 +21,9 @@ export async function GET(req: NextRequest) {
 
 /** Link: move the guest's orders to the target account, delete the guest */
 export async function POST(req: Request) {
-  const email = await adminEmail();
-  if (!email) return forbidden();
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
+  const email = access.user.email ?? access.user.id;
 
   // Only our own fetch sends JSON; a cross-site form cannot set this header.
   // SameSite=Lax session cookies already block that case; this is a second lock.

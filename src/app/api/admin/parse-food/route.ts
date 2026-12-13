@@ -1,14 +1,28 @@
 import { NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/auth/access";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_API_URL = process.env.GEMINI_API_URL;
 
+// A pasted menu is a few hundred characters; this caps the Gemini bill per call
+const MAX_TEXT_LENGTH = 5000;
+
 export async function POST(req: Request) {
+  // Every call spends Gemini quota on our key: admins only
+  const access = await requireApiAccess("admin");
+  if (access instanceof NextResponse) return access;
+
   try {
     const { text } = await req.json();
 
-    if (!text) {
+    if (typeof text !== "string" || !text.trim()) {
       return NextResponse.json({ error: "Thiếu nội dung" }, { status: 400 });
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      return NextResponse.json(
+        { error: `Nội dung quá dài (tối đa ${MAX_TEXT_LENGTH} ký tự)` },
+        { status: 400 },
+      );
     }
 
     const prompt = `

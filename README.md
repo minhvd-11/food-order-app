@@ -7,7 +7,8 @@ Daily Lunch is Teko's internal web app for organizing the office's daily lunch o
 - **Daily menu creation** — Admins paste a raw, messy list of dish names (Vietnamese, free text) into `/admin/parse`; Google Gemini extracts and cleans it into a structured food list, which is then saved as "today's menu".
 - **Ordering** — On the home page, employees pick their name (or type a new one), choose a price tier (Thuần Cơm / Cơ bản / Hơi no / Ngập mồm), select dishes, add optional notes, and submit their order for the day.
 - **Order lookup & history** — `/orders` lets anyone browse past orders grouped by day or by person. A "today's orders" modal shows/edits/removes orders in real time and can copy the day's order list to the clipboard.
-- **Admin stats** — `/manage` aggregates each person's order count and total spend for a selected month.
+- **Admin stats** — `/manage` aggregates each person's order count and total spend for a selected month (admins only).
+- **Roles** — `/admin/roles` lets the owner grant or remove the admin role for any account that has signed in with Google. See [Roles & admin access](#roles--admin-access).
 - **Announcements** — After saving a menu, admins trigger an announcement of the menu and ordering cutoff. It goes to the Google Chat space via an incoming webhook **and**, separately, as a 1:1 DM to everyone subscribed to the lunch Chat bot (see [Google Chat lunch bot](#google-chat-lunch-bot-per-user-dms)).
 - **Order confirmation DM** — When someone submits an order, the Chat bot DMs them a confirmation card led by the order's number for the day (which people read out to collect their food, so it appears in the card header, as a highlighted row, and in the plain-text fallback), followed by the dishes they picked, their note, and the price tier. Only for people subscribed to the bot; the order is saved regardless of whether the DM succeeds.
 - **Auth & profile** — Email/password and Google OAuth login via Supabase, with a profile page to view your personal order history and edit your display name/avatar.
@@ -30,7 +31,7 @@ Daily Lunch is Teko's internal web app for organizing the office's daily lunch o
 
 Defined in [`prisma/schema.prisma`](prisma/schema.prisma):
 
-- **User** — synced from Supabase auth (`id`, `name`, `shortName`, `email`, `avatarUrl`).
+- **User** — synced from Supabase auth (`id`, `name`, `shortName`, `email`, `avatarUrl`), plus `role` (`USER` or `ADMIN`, set from `/admin/roles`).
 - **Food** — a dish name; unique per name.
 - **DayFood** — links a `Food` to a calendar `date`, i.e. "this dish is on today's menu".
 - **Order** — one order per user per day, with a `price` tier and optional `note`.
@@ -46,6 +47,8 @@ src/
     orders/                  # Order lookup/history page
     manage/                  # Monthly stats for admins
     admin/parse/             # AI menu parsing + save + announce
+    admin/link-users/        # Move a guest profile's orders to a Google account
+    admin/roles/             # Owner only: grant/remove the admin role
     account/                 # User profile page
     login/                   # Email + Google login
     api/
@@ -175,6 +178,20 @@ Open [http://localhost:3000](http://localhost:3000) to see the app.
 | `npm run prisma:generate` | Regenerate the Prisma client |
 | `npm run prisma:push` | Push the Prisma schema to the database |
 | `npm run prisma:studio` | Open Prisma Studio |
+
+## Roles & admin access
+
+There are three access levels, defined in `src/lib/roles.ts` and checked on the server by `src/lib/auth/access.ts`:
+
+| Level | Who | Can |
+| --- | --- | --- |
+| Owner | `minh.vd@teko.vn` (`OWNER_EMAIL`), always | Everything an admin can, plus `/admin/roles`. Its access cannot be removed from the UI. |
+| Admin | Accounts the owner gave the `ADMIN` role | Create the menu and announce it, lock/reopen ordering, delete anyone's order, monthly stats, link guest profiles, remove recap wishes |
+| User | Everyone else who is signed in | Order, delete their own orders, rename their own profile |
+
+Every admin page and API route checks the level itself; the navbar only hides links. Only accounts that have signed in with Google at least once can be given a role.
+
+The `role` column comes from the migration `prisma/migrations/20261213000000_add_user_role`. **Apply it before deploying code that uses it**: the Prisma client reads `User.role`, so ordering breaks against a database without the column. The migration also enables RLS on `OrderLock`; `prisma db push` skips that statement, so after a push also run `ALTER TABLE "OrderLock" ENABLE ROW LEVEL SECURITY;` in the Supabase SQL editor.
 
 ## Deployment
 
