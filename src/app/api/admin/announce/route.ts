@@ -9,6 +9,8 @@ import {
   isChatBotConfigured,
   sendChatMessage,
 } from "@/lib/googleChat";
+import { postToLunchThread } from "@/lib/lunchThread";
+import { orderDay } from "@/lib/orderDate";
 
 export const runtime = "nodejs";
 
@@ -146,33 +148,19 @@ export async function POST(req: NextRequest) {
     const results: AnnounceResult[] = [];
     const card = buildLunchCard({ dateText, foods, time });
 
-    // --- Google Chat space (incoming webhook) ---
+    // --- Google Chat space (incoming webhook), keyed to today's thread so the
+    // reminder and lock summary later reply under this card ---
     if (GOOGLE_CHAT_WEBHOOK) {
       try {
-        const res = await fetch(GOOGLE_CHAT_WEBHOOK, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(card),
+        // Mentions only work in `text`, not inside the card; DMs get the card alone
+        await postToLunchThread(orderDay(), {
+          ...card,
+          text: `<users/all> Đặt cơm hôm nay${time ? ` trước ${time}` : ""} nhé!`,
         });
-
-        if (!res.ok) {
-          const text = await res.text().catch(() => "");
-          console.error(
-            "Google Chat webhook returned error:",
-            res.status,
-            text,
-          );
-          results.push({
-            platform: "google_chat",
-            success: false,
-            error: text,
-          });
-        } else {
-          console.log("Google Chat announce sent successfully");
-          results.push({ platform: "google_chat", success: true });
-        }
+        console.log("Google Chat announce sent successfully");
+        results.push({ platform: "google_chat", success: true });
       } catch (err) {
-        console.error("Google Chat webhook fetch failed:", err);
+        console.error("Google Chat webhook failed:", err);
         results.push({
           platform: "google_chat",
           success: false,

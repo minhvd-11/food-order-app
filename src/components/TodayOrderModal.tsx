@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useUser } from "@/contexts/UserContext";
-import { ClipboardList, Lock, LockOpen, Trash2, X } from "lucide-react";
+import { BellRing, ClipboardList, Lock, LockOpen, Trash2, X } from "lucide-react";
 
 interface TodayOrderModalProps {
   onClose: () => void;
@@ -23,6 +23,7 @@ export function TodayOrderModal({
   const [loading, setLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
   const [lockLoading, setLockLoading] = useState(false);
+  const [remindLoading, setRemindLoading] = useState(false);
 
   const { user, isAdmin } = useUser();
   const canManageLock = isAdmin;
@@ -96,12 +97,16 @@ export function TodayOrderModal({
         const data = await res.json().catch(() => null);
         throw new Error(data?.message || "Cập nhật trạng thái thất bại");
       }
+      const data = (await res.json().catch(() => null)) as {
+        announced?: boolean;
+      } | null;
       onLockedChange(nextLocked);
       setShowConfirm(false);
+      const posted = data?.announced ? " Đã báo lên kênh Daily Lunch." : "";
       toast.success(
-        nextLocked
+        (nextLocked
           ? "🔒 Đã chốt đơn hôm nay! Mọi người không thể đặt thêm."
-          : "🔓 Đã mở lại đặt đơn!",
+          : "🔓 Đã mở lại đặt đơn!") + posted,
       );
     } catch (error) {
       toast.error(
@@ -109,6 +114,26 @@ export function TodayOrderModal({
       );
     } finally {
       setLockLoading(false);
+    }
+  };
+
+  const sendReminder = async () => {
+    if (!window.confirm("Gửi tin nhắc đặt cơm lên kênh Daily Lunch?")) return;
+
+    setRemindLoading(true);
+    try {
+      const res = await fetch("/api/orders/remind", { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || "Gửi tin nhắc thất bại");
+      }
+      toast.success("⏰ Đã gửi tin nhắc lên kênh Daily Lunch!");
+    } catch (error) {
+      toast.error(
+        "🚨 " + (error instanceof Error ? error.message : String(error)),
+      );
+    } finally {
+      setRemindLoading(false);
     }
   };
 
@@ -227,6 +252,18 @@ export function TodayOrderModal({
 
             {canManageLock && (
               <>
+                {!locked && (
+                  <button
+                    type="button"
+                    onClick={sendReminder}
+                    disabled={remindLoading}
+                    className="w-full px-4 py-2.5 border-2 border-amber-500 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-900/20 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <BellRing size={16} />
+                    {remindLoading ? "Đang gửi..." : "Nhắc mọi người đặt cơm"}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setShowConfirm(true)}
@@ -264,7 +301,7 @@ export function TodayOrderModal({
             <h3 className="text-lg font-bold mb-1.5">Chốt đơn hôm nay?</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
               Sau khi chốt, mọi người sẽ không thể chọn món hay đặt thêm đơn
-              mới.
+              mới. Danh sách đơn sẽ được đăng lên kênh Daily Lunch.
             </p>
             <div className="flex gap-3">
               <button
