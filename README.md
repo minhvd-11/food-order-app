@@ -186,12 +186,32 @@ There are three access levels, defined in `src/lib/roles.ts` and checked on the 
 | Level | Who | Can |
 | --- | --- | --- |
 | Owner | `minh.vd@teko.vn` (`OWNER_EMAIL`), always | Everything an admin can, plus `/admin/roles`. Its access cannot be removed from the UI. |
-| Admin | Accounts the owner gave the `ADMIN` role | Create the menu and announce it, lock/reopen ordering, delete anyone's order, monthly stats, link guest profiles, remove recap wishes |
+| Admin | Accounts the owner gave the `ADMIN` role | Create the menu and announce it, lock/reopen ordering, delete anyone's order, monthly stats and payments, link guest profiles, remove recap wishes |
 | User | Everyone else who is signed in | Order, delete their own orders, rename their own profile |
 
 Every admin page and API route checks the level itself; the navbar only hides links. Only accounts that have signed in with Google at least once can be given a role.
 
 The `role` column comes from the migration `prisma/migrations/20261213000000_add_user_role`. **Apply it before deploying code that uses it**: the Prisma client reads `User.role`, so ordering breaks against a database without the column. The migration also enables RLS on `OrderLock`; `prisma db push` skips that statement, so after a push also run `ALTER TABLE "OrderLock" ENABLE ROW LEVEL SECURITY;` in the Supabase SQL editor.
+
+## Monthly payments
+
+Each person gets one bill per month, from December 2026 on (`FIRST_BILL_MONTH` in `src/lib/payments.ts`). What a bill owes is always the sum of that month's orders; only payments are stored (`MonthlyBill`, `Payment`).
+
+- **People** see their bill with a VietQR code on `/account`. Guests, who never sign in, use the bill's own link, `/pay/<token>`.
+- **Admins** see who has paid on `/manage`. They can copy each person's link, copy a list of everyone who still owes money (to paste in the lunch chat), and record a payment by hand (cash, or a transfer checked in the bank app). They can also undo it.
+- **Transfer content** is the bill's payment code, e.g. `COM2612K7Q2`: `COM`, the month as `yyMM`, then 4 random characters. Automatic matching with SePay (not built yet) needs the payment-code rule *prefix `COM`, suffix of exactly 8 letters and digits*.
+- The QR payload is built in `src/lib/vietqr.ts`, so no outside QR service sees names or amounts.
+
+Environment (server only):
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `PAYMENT_ACCOUNT_NUMBER` | yes | The MB account that receives lunch money. Without it, bills show no QR code. |
+| `PAYMENT_ACCOUNT_NAME` | no | Account holder, shown next to the QR code |
+| `PAYMENT_BANK_BIN` | no | NAPAS bank BIN, default `970422` (MB Bank) |
+| `PAYMENT_BANK_NAME` | no | Default `MB Bank` |
+
+The tables come from `prisma/migrations/20261218000000_add_monthly_bill`. **Push them before deploying**, because linking a guest profile now also moves its bills. `prisma db push` skips the migration's RLS lines, so after the push also run `ALTER TABLE "MonthlyBill" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Payment" ENABLE ROW LEVEL SECURITY;`.
 
 ## Deployment
 

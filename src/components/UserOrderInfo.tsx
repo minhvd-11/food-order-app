@@ -11,14 +11,17 @@ import {
   DatedOrderList,
   OrderSummary,
 } from "@/components/OrderList";
+import { PaymentCard } from "@/components/PaymentCard";
+import { hasBills, type BillView } from "@/lib/payments";
 import { cn, fetchJson } from "@/lib/utils";
 
-// One person's orders, a month at a time
+// The signed-in person's orders and bill, a month at a time
 export default function UserOrderStats({ userId }: { userId: string }) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [data, setData] = useState<{
     month: string;
     orders: DatedOrder[];
+    bill: BillView | null;
   } | null>(null);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -29,11 +32,26 @@ export default function UserOrderStats({ userId }: { userId: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchJson<{ orders?: DatedOrder[] }>(
-      `/api/orders/manage-orders?userId=${encodeURIComponent(userId)}&month=${monthKey}`,
-      controller.signal,
-    )
-      .then((json) => setData({ month: monthKey, orders: json.orders ?? [] }))
+    // The bill is extra: when it fails to load, the history still shows
+    const bill = hasBills(monthKey)
+      ? fetchJson<{ bill?: BillView | null }>(
+          `/api/payments/my-bill?month=${monthKey}`,
+          controller.signal,
+        ).then(
+          (json) => json.bill ?? null,
+          () => null,
+        )
+      : null;
+    Promise.all([
+      fetchJson<{ orders?: DatedOrder[] }>(
+        `/api/orders/manage-orders?userId=${encodeURIComponent(userId)}&month=${monthKey}`,
+        controller.signal,
+      ),
+      bill,
+    ])
+      .then(([json, bill]) =>
+        setData({ month: monthKey, orders: json.orders ?? [], bill }),
+      )
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
@@ -77,7 +95,10 @@ export default function UserOrderStats({ userId }: { userId: string }) {
       ) : (
         <div
           aria-busy={loading}
-          className={cn("space-y-6 transition-opacity", loading && "opacity-60")}
+          className={cn(
+            "space-y-6 transition-opacity",
+            loading && "opacity-60",
+          )}
         >
           {data.orders.length === 0 ? (
             <EmptyState
@@ -87,6 +108,7 @@ export default function UserOrderStats({ userId }: { userId: string }) {
             />
           ) : (
             <>
+              {data.bill && <PaymentCard bill={data.bill} />}
               <OrderSummary orders={data.orders} />
               <DatedOrderList orders={data.orders} />
             </>

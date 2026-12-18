@@ -2,6 +2,7 @@
 // Google account of the same person (docs/daily-lunch-wrapped-2026-plan.md, 8.5).
 import { prisma } from "@/lib/prisma";
 import { orderDateKey } from "@/lib/orderDate";
+import { moveBills } from "@/lib/prisma/bills";
 import {
   findSameDayConflicts,
   isGuestRow,
@@ -86,7 +87,7 @@ export type LinkResult =
   | { ok: false; status: 400 | 409; message: string; conflicts?: string[] };
 
 /**
- * Moves every order of the guest profile to the target account and deletes
+ * Moves every order (and bill) of the guest profile to the target account and deletes
  * the guest, in one transaction. Re-checks everything inside it, and refuses
  * when both profiles have an order on the same day.
  */
@@ -129,9 +130,11 @@ export async function linkGuest(
       where: { id: { in: orderIds } },
       data: { userId: targetId },
     });
+    // Bills refuse to let their profile go, so they move first
+    const billIds = await moveBills(tx, guestId, targetId);
     await tx.user.delete({ where: { id: guestId } });
 
-    return { ok: true, moved: orderIds.length, guest, orderIds } as const;
+    return { ok: true, moved: orderIds.length, guest, orderIds, billIds } as const;
   });
 
   if (!result.ok) return result;
@@ -145,6 +148,7 @@ export async function linkGuest(
       guest: result.guest,
       targetId,
       orderIds: result.orderIds,
+      billIds: result.billIds,
     }),
   );
   return { ok: true, moved: result.moved };

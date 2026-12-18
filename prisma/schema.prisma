@@ -42,6 +42,7 @@ model User {
   createdAt   DateTime    @default(now())
   orders      Order[]
   recapWishes RecapWish[]
+  bills       MonthlyBill[]
 }
 
 model Order {
@@ -99,4 +100,45 @@ model RecapWish {
 
   @@unique([userId, year])
   @@index([year, updatedAt])
+}
+
+/// One person's lunch bill for a month ("yyyy-MM"). The amount owed is not
+/// stored: it is the sum of that month's order prices, so late changes count.
+/// A row is made the first time the bill is shown (src/lib/prisma/bills.ts).
+model MonthlyBill {
+  id        String    @id @default(cuid())
+  userId    String
+  month     String
+  /// Transfer content and bank payment code, e.g. COM2612K7Q2 (src/lib/payments.ts)
+  code      String    @unique
+  /// Secret part of the public /pay/<token> link, for people who never sign in
+  token     String    @unique
+  createdAt DateTime  @default(now())
+  /// No cascade: deleting a profile that has bills fails instead of losing payments
+  user      User      @relation(fields: [userId], references: [id])
+  payments  Payment[]
+
+  @@unique([userId, month])
+}
+
+enum PaymentSource {
+  /// An admin marked the bill paid (cash, or a transfer checked by hand)
+  MANUAL
+  /// A bank transfer reported by SePay
+  BANK
+}
+
+/// Money counted towards a bill. What a bill has received is the sum of these.
+model Payment {
+  id        String        @id @default(cuid())
+  billId    String
+  amount    Int
+  source    PaymentSource
+  /// Who recorded a MANUAL payment
+  createdBy String?
+  createdAt DateTime      @default(now())
+  /// No cascade either: a bill with payments cannot be deleted by mistake
+  bill      MonthlyBill   @relation(fields: [billId], references: [id])
+
+  @@index([billId])
 }
