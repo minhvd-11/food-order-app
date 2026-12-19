@@ -5,7 +5,7 @@ import { isLinkTarget, type LinkableUser } from "@/lib/guestLink";
 
 /**
  * The one account with full access. It is an admin whatever the database says,
- * and the only account that can grant or remove the admin role (/admin/roles).
+ * and the only account that can grant or remove the admin role (Phân quyền tab on /admin).
  */
 export const OWNER_EMAIL = "minh.vd@teko.vn";
 
@@ -51,7 +51,7 @@ export function accessLevelFor(
   return role === "ADMIN" ? "admin" : "user";
 }
 
-/** An account as /admin/roles lists it */
+/** An account as the Phân quyền tab on /admin lists it */
 export interface RoleAccount {
   id: string;
   name: string;

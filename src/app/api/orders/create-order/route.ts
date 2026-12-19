@@ -1,11 +1,17 @@
 import { prisma } from "@/lib/prisma";
+import { findOrCreateGuest, findPickedProfile } from "@/lib/prisma/orderProfile";
 import { NextResponse } from "next/server";
 import { orderDay } from "@/lib/orderDate";
 import { notifyOrderCreated } from "@/lib/chatNotifications";
 import { isOrderPrice, NO_TOPPING_PRICE } from "@/lib/orderPrices";
 
+// An order is booked either on a profile picked from the list (`userId`), or
+// on a new guest profile created from a typed `name`. An existing profile is
+// never renamed here: signed-in people rename themselves on /account.
 type OrderRequest = {
-  name: string;
+  userId?: string;
+  name?: string;
+  /** Sent only by order forms loaded before `userId` existed */
   shortName?: string;
   foodIds?: string[];
   note?: string;
@@ -21,17 +27,18 @@ const isShortText = (value: unknown, max: number) =>
   typeof value === "string" && value.length <= max;
 
 export async function POST(req: Request) {
-  const { name, shortName, foodIds, note, price }: OrderRequest = await req
+  const { userId, name, shortName, foodIds, note, price }: OrderRequest = await req
     .json()
     .catch(() => ({}));
 
   const finalPrice = price ?? BASE_PRICE;
 
-  // A name is always required: without one, findFirst({ where: { name } })
-  // below matched an arbitrary user and booked the order on their account
+  // Either a picked profile or a typed name, both non-empty
+  const picked = userId !== undefined;
   if (
-    !isShortText(name, MAX_NAME_LENGTH) ||
-    !name.trim() ||
+    (picked
+      ? !isShortText(userId, MAX_NAME_LENGTH) || !userId
+      : !isShortText(name, MAX_NAME_LENGTH) || !name?.trim()) ||
     (shortName !== undefined && !isShortText(shortName, MAX_NAME_LENGTH)) ||
     (note !== undefined && note !== null && !isShortText(note, MAX_NOTE_LENGTH))
   ) {
@@ -72,22 +79,13 @@ export async function POST(req: Request) {
     );
   }
 
-  let user = await prisma.user.findFirst({ where: { name } });
-
-  if (!user && shortName) {
-    user = await prisma.user.upsert({
-      where: { shortName },
-      update: { name },
-      create: { id: shortName, shortName, name },
-    });
+  const found = picked
+    ? await findPickedProfile(userId)
+    : await findOrCreateGuest(name!.trim(), shortName);
+  if ("message" in found) {
+    return NextResponse.json({ message: found.message }, { status: found.status });
   }
-
-  if (!user) {
-    return NextResponse.json(
-      { message: "Không tìm thấy người dùng" },
-      { status: 400 }
-    );
-  }
+  const { user } = found;
 
   const existingOrder = await prisma.order.findFirst({
     where: { userId: user.id, date: today },

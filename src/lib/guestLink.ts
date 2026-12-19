@@ -22,6 +22,78 @@ export interface LinkPreview {
   problem: string | null;
   ordersToMove: number;
   conflicts: string[]; // days both have an order
+  /** The shortName the account takes over from the guest, if any */
+  reclaimedShortName: string | null;
+}
+
+/** A guest and a Google account that look like the same person */
+export interface LinkSuggestion {
+  guestId: string;
+  targetId: string;
+  reason: "shortName" | "name";
+}
+
+/** The part of an email before "@", lowercased: a Google account's own shortName */
+export const emailLocalPart = (email: string) =>
+  email.split("@")[0].trim().toLowerCase();
+
+/**
+ * The shortName for a new Google account: the email's local part, or when a
+ * profile already holds it (a guest who typed it, or another domain with the
+ * same local part) the first free "<base>-2", "<base>-3", ... Never taken over:
+ * the admin links the guest instead (see reclaimedShortName).
+ */
+export function pickShortName(base: string, taken: Iterable<string>): string {
+  const used = new Set([...taken].map((name) => name.toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) {
+    const candidate = `${base}-${n}`;
+    if (!used.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+type NamedProfile = { shortName: string; email: string | null };
+
+/**
+ * Linking a guest whose shortName is the account's email local part frees
+ * that name, so the account takes it back (e.g. "thu.htm-2" becomes "thu.htm").
+ */
+export function reclaimedShortName(
+  guest: NamedProfile,
+  target: NamedProfile,
+): string | null {
+  if (!target.email) return null;
+  const own = emailLocalPart(target.email);
+  return guest.shortName.toLowerCase() === own && target.shortName !== own ? own : null;
+}
+
+/**
+ * Guest/account pairs worth linking: the guest's shortName is the account's
+ * email local part, or failing that both have the same name (case ignored).
+ * Only suggestions: the admin still checks the preview and confirms.
+ */
+export function suggestLinks(
+  guests: LinkCandidate[],
+  targets: LinkCandidate[],
+): LinkSuggestion[] {
+  const normalize = (text: string) => text.trim().toLowerCase();
+  const suggestions: LinkSuggestion[] = [];
+  for (const guest of guests) {
+    const byShortName = targets.find(
+      (t) => t.email && emailLocalPart(t.email) === normalize(guest.shortName),
+    );
+    const byName =
+      !byShortName && targets.find((t) => normalize(t.name) === normalize(guest.name));
+    const target = byShortName || byName;
+    if (target) {
+      suggestions.push({
+        guestId: guest.id,
+        targetId: target.id,
+        reason: byShortName ? "shortName" : "name",
+      });
+    }
+  }
+  return suggestions;
 }
 
 const SUPABASE_ID =

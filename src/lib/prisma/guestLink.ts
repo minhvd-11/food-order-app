@@ -8,6 +8,8 @@ import {
   isGuestRow,
   isLinkTarget,
   linkProblem,
+  reclaimedShortName,
+  suggestLinks,
   type LinkCandidate,
   type LinkPreview,
 } from "@/lib/guestLink";
@@ -41,10 +43,9 @@ export async function loadLinkCandidates() {
     })
     .sort((a, b) => collator.compare(a.name, b.name));
 
-  return {
-    guests: candidates.filter(isGuestRow),
-    targets: candidates.filter(isLinkTarget),
-  };
+  const guests = candidates.filter(isGuestRow);
+  const targets = candidates.filter(isLinkTarget);
+  return { guests, targets, suggestions: suggestLinks(guests, targets) };
 }
 
 async function loadPair(
@@ -66,7 +67,9 @@ export async function previewLink(
 ): Promise<LinkPreview> {
   const { guest, target } = await loadPair(prisma, guestId, targetId);
   const problem = linkProblem(guest, target);
-  if (problem) return { problem, ordersToMove: 0, conflicts: [] };
+  if (problem || !guest || !target) {
+    return { problem, ordersToMove: 0, conflicts: [], reclaimedShortName: null };
+  }
 
   const [guestOrders, targetOrders] = await Promise.all([
     prisma.order.findMany({ where: { userId: guestId }, select: { date: true } }),
@@ -79,11 +82,12 @@ export async function previewLink(
       guestOrders.map((o) => o.date),
       targetOrders.map((o) => o.date),
     ),
+    reclaimedShortName: reclaimedShortName(guest, target),
   };
 }
 
 export type LinkResult =
-  | { ok: true; moved: number }
+  | { ok: true; moved: number; shortName: string | null }
   | { ok: false; status: 400 | 409; message: string; conflicts?: string[] };
 
 /**
@@ -99,7 +103,7 @@ export async function linkGuest(
   const result = await prisma.$transaction(async (tx) => {
     const { guest, target } = await loadPair(tx, guestId, targetId);
     const problem = linkProblem(guest, target);
-    if (problem || !guest) {
+    if (problem || !guest || !target) {
       return { ok: false, status: 400, message: problem ?? "" } as const;
     }
 
@@ -134,7 +138,22 @@ export async function linkGuest(
     const billIds = await moveBills(tx, guestId, targetId);
     await tx.user.delete({ where: { id: guestId } });
 
-    return { ok: true, moved: orderIds.length, guest, orderIds, billIds } as const;
+    // The guest held the account's own shortName (so the account got "-2" at
+    // sign-in); now that it is free, the account takes it back
+    const shortName = reclaimedShortName(guest, target);
+    if (shortName) {
+      await tx.user.update({ where: { id: targetId }, data: { shortName } });
+    }
+
+    return {
+      ok: true,
+      moved: orderIds.length,
+      guest,
+      orderIds,
+      billIds,
+      shortName,
+      previousShortName: target.shortName,
+    } as const;
   });
 
   if (!result.ok) return result;
@@ -149,7 +168,10 @@ export async function linkGuest(
       targetId,
       orderIds: result.orderIds,
       billIds: result.billIds,
+      ...(result.shortName && {
+        shortName: { from: result.previousShortName, to: result.shortName },
+      }),
     }),
   );
-  return { ok: true, moved: result.moved };
+  return { ok: true, moved: result.moved, shortName: result.shortName };
 }

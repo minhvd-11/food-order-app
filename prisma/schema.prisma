@@ -26,7 +26,7 @@ model DayFood {
 
 /// What a signed-in account may do. The owner (OWNER_EMAIL in
 /// src/lib/roles.ts) is not stored here: it always has full access, and only
-/// the owner can change this column, from /admin/roles.
+/// the owner can change this column, from the Phân quyền tab of /admin.
 enum Role {
   USER
   ADMIN

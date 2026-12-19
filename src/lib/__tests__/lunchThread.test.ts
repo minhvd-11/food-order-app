@@ -31,6 +31,25 @@ describe("buildLockSummaryText", () => {
     expect(lines).toContain("2. Duy: khoai tây xào");
   });
 
+  it("keeps names, dishes and notes from mentioning people or hiding links", () => {
+    const text = buildLockSummaryText({
+      dateText: "14/12/2026",
+      orders: [
+        {
+          userName: "<users/all> Khách",
+          foodNames: ["<b>gà</b>"],
+          note: "Chuyển tiền tại <https://evil.example|link thanh toán>",
+          price: 30000,
+        },
+      ],
+    });
+
+    expect(text).not.toMatch(/[<>]/);
+    expect(text).toContain(
+      "1. ‹users/all› Khách: ‹b›gà‹/b› (Chuyển tiền tại ‹https://evil.example|link thanh toán›)",
+    );
+  });
+
   it("says so when nobody ordered", () => {
     expect(
       buildLockSummaryText({ dateText: "14/12/2026", orders: [] }),

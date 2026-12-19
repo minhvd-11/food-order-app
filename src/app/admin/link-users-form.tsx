@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CircleAlert, Loader2, Search, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  CircleAlert,
+  Lightbulb,
+  Loader2,
+  Search,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -16,7 +23,7 @@ import {
   Input,
 } from "@/components/ui";
 import { EmptyState } from "@/components/PageLayout";
-import type { LinkCandidate, LinkPreview } from "@/lib/guestLink";
+import type { LinkCandidate, LinkPreview, LinkSuggestion } from "@/lib/guestLink";
 import { cn, fetchJson } from "@/lib/utils";
 
 // Accent-insensitive search, so "hung" finds "Hùng"
@@ -36,11 +43,14 @@ type PreviewResult = { pair: string; preview: LinkPreview | null };
 export default function LinkUsersForm({
   guests,
   targets,
+  suggestions,
 }: {
   guests: LinkCandidate[];
   targets: LinkCandidate[];
+  suggestions: LinkSuggestion[];
 }) {
   const router = useRouter();
+  const previewRef = useRef<HTMLDivElement>(null);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [result, setResult] = useState<PreviewResult | null>(null);
@@ -71,6 +81,19 @@ export default function LinkUsersForm({
   const preview = current?.preview ?? null;
   const ready = !!preview && !preview.problem && preview.conflicts.length === 0;
 
+  const pickSuggestion = (suggestion: LinkSuggestion) => {
+    setGuestId(suggestion.guestId);
+    setTargetId(suggestion.targetId);
+    previewRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  // Suggestions whose profiles are still listed (a link removes its guest)
+  const shownSuggestions = suggestions.flatMap((s) => {
+    const g = guests.find((c) => c.id === s.guestId);
+    const t = targets.find((c) => c.id === s.targetId);
+    return g && t ? [{ ...s, guest: g, target: t }] : [];
+  });
+
   const link = async () => {
     if (!guest || !target) return;
     setLinking(true);
@@ -87,7 +110,10 @@ export default function LinkUsersForm({
         throw new Error(days ? `${message} (${days})` : message);
       }
 
-      toast.success(`Đã chuyển ${data.moved} đơn của ${guest.name} sang ${target.name}`);
+      toast.success(
+        `Đã chuyển ${data.moved} đơn của ${guest.name} sang ${target.name}` +
+          (data.shortName ? `; tên tài khoản giờ là ${data.shortName}` : ""),
+      );
       setConfirming(false);
       setGuestId(null);
       setTargetId(null);
@@ -106,6 +132,62 @@ export default function LinkUsersForm({
         người. Người đó cần đăng nhập bằng Google ít nhất một lần thì tài khoản mới xuất
         hiện ở cột bên phải.
       </p>
+
+      {shownSuggestions.length > 0 && (
+        <Card className="gap-0 overflow-hidden border-red-100 py-0 dark:border-neutral-800">
+          <div className="border-b border-border px-4 py-3">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Lightbulb className="size-4 text-amber-500" />
+              Gợi ý nối{" "}
+              <span className="font-normal text-muted-foreground">
+                ({shownSuggestions.length})
+              </span>
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Hồ sơ khách có tên tài khoản trùng phần trước @ trong email, hoặc trùng họ
+              tên. Chỉ là gợi ý: hãy xem trước rồi mới nối.
+            </p>
+          </div>
+          <ul className="max-h-72 divide-y divide-border overflow-y-auto">
+            {shownSuggestions.map((s) => {
+              const selected = s.guestId === guestId && s.targetId === targetId;
+              return (
+                <li
+                  key={`${s.guestId}|${s.targetId}`}
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm",
+                    selected && "bg-red-50 dark:bg-red-950/40",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-medium">{s.guest.name}</span>
+                      <span className="text-muted-foreground">
+                        ({s.guest.shortName} · {s.guest.orders} đơn)
+                      </span>
+                      <ArrowRight aria-label="sang" className="size-4 text-muted-foreground" />
+                      <span className="font-medium">{s.target.name}</span>
+                      <span className="text-muted-foreground">({s.target.email})</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {s.reason === "shortName" ? "Trùng tên tài khoản với email" : "Trùng họ tên"}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-input"
+                    disabled={selected}
+                    onClick={() => pickSuggestion(s)}
+                  >
+                    {selected ? "Đang chọn" : "Chọn cặp này"}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-4 md:grid-cols-[1fr_auto_1fr] md:items-start">
         <CandidateList
@@ -130,7 +212,10 @@ export default function LinkUsersForm({
         />
       </div>
 
-      <Card className="gap-3 border-red-100 p-4 dark:border-neutral-800">
+      <Card
+        ref={previewRef}
+        className="scroll-mt-24 gap-3 border-red-100 p-4 dark:border-neutral-800"
+      >
         {!guest || !target ? (
           <p className="text-sm text-muted-foreground">
             Chọn một hồ sơ ở mỗi cột để xem trước.
@@ -152,6 +237,14 @@ export default function LinkUsersForm({
                 `, ${formatDay(guest.firstOrder)} – ${formatDay(guest.lastOrder)}`}
               ) sang <strong>{target.name}</strong> ({target.email}), rồi xoá hồ sơ
               khách. Sau đó tên khách không còn trong danh sách chọn tên khi đặt cơm.
+              {preview.reclaimedShortName && (
+                <>
+                  {" "}
+                  Tài khoản sẽ nhận lại tên tài khoản{" "}
+                  <strong>{preview.reclaimedShortName}</strong> (hiện là{" "}
+                  {target.shortName}).
+                </>
+              )}
             </p>
             {preview.conflicts.length > 0 && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
@@ -180,7 +273,7 @@ export default function LinkUsersForm({
             <DialogTitle>Xác nhận nối hồ sơ</DialogTitle>
             <DialogDescription>
               {guest && target && preview
-                ? `Chuyển ${preview.ordersToMove} đơn của ${guest.name} (${guest.shortName}) sang ${target.name} (${target.email}) và xoá hồ sơ khách ${guest.shortName}. Trên giao diện không hoàn tác được.`
+                ? `Chuyển ${preview.ordersToMove} đơn của ${guest.name} (${guest.shortName}) sang ${target.name} (${target.email}) và xoá hồ sơ khách ${guest.shortName}.${preview.reclaimedShortName ? ` Tên tài khoản của ${target.name} đổi từ ${target.shortName} thành ${preview.reclaimedShortName}.` : ""} Trên giao diện không hoàn tác được.`
                 : ""}
             </DialogDescription>
           </DialogHeader>

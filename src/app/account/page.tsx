@@ -4,6 +4,7 @@ import UserOrderStats from "@/components/UserOrderInfo";
 import { EmptyState, PageBackground } from "@/components/PageLayout";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
+import { syncUserWithPrisma } from "@/lib/prisma/syncUser";
 import AccountForm from "./account-form";
 import Avatar from "./avatar";
 
@@ -15,11 +16,18 @@ export default async function AccountPage() {
 
   if (!user) redirect("/login");
 
-  // users get a profile when they first sign in with Google (see syncUserWithPrisma)
-  const profile = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { id: true, name: true, shortName: true, email: true, avatarUrl: true },
-  });
+  // Accounts get a profile when they first sign in with Google. One left
+  // without (the sign-in's sync failed) gets it now, without signing in again.
+  const findProfile = () =>
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, name: true, shortName: true, email: true, avatarUrl: true },
+    });
+  let profile = await findProfile();
+  if (!profile) {
+    await syncUserWithPrisma(user);
+    profile = await findProfile();
+  }
   const name = profile?.name ?? user.email ?? "Bạn";
 
   return (
@@ -45,7 +53,7 @@ export default async function AccountPage() {
             <EmptyState
               icon={UserRound}
               title="Chưa có hồ sơ đặt cơm"
-              description="Hồ sơ được tạo khi bạn đăng nhập bằng Google."
+              description="Chưa tạo được hồ sơ cho tài khoản này. Bạn báo admin kênh Daily Lunch để được hỗ trợ nhé."
             />
           )}
         </aside>

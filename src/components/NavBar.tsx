@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import { useUser } from "@/contexts/UserContext";
-import { BarChart2, FilePlus, House, LogOut, Search, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
+import { BarChart2, FilePlus, House, LogOut, Search, Menu, Sparkles, UserCog, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useRecapPromo } from "@/components/recap/RecapPromo";
 import { RECAP_PATH, RECAP_PROMO } from "@/lib/recap/promo";
@@ -23,10 +23,8 @@ const adminLinks = [
     label: "Thống kê đơn",
     icon: <BarChart2 size={18} />,
   },
-];
-
-const ownerLinks = [
-  { href: "/admin/roles", label: "Phân quyền", icon: <ShieldCheck size={18} /> },
+  // Admins get the guest-linking tab there; the owner also gets roles
+  { href: "/admin", label: "Quản lý", icon: <UserCog size={18} /> },
 ];
 
 // Phones have no logo link to the home page, so the mobile menu starts with one
@@ -39,14 +37,13 @@ const recapLink = {
 };
 
 export function Navbar() {
-  const { userMetadata, loading, isAdmin, isOwner } = useUser();
+  const { userMetadata, loading, isAdmin } = useUser();
   const pathname = usePathname();
   const showRecap = useRecapPromo();
   const links = [
     ...(showRecap ? [recapLink] : []),
     ...navLinks,
     ...(isAdmin ? adminLinks : []),
-    ...(isOwner ? ownerLinks : []),
   ];
 
   const [mobileOpen, setMobileOpen] = useState(false);

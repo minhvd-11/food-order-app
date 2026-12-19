@@ -21,6 +21,11 @@ describe("safeNextPath", () => {
       "/\n/evil.example",
       "/\r\n//evil.example",
       "\t//evil.example",
+      "/.//evil.example",
+      "/%2e//evil.example",
+      "/a/..//evil.example",
+      "/./\\evil.example",
+      "/.//evil.example?x=1#y",
     ]) {
       expect(safeNextPath(bad)).toBe("/");
     }

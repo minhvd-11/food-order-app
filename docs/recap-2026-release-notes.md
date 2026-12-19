@@ -18,7 +18,7 @@ Nhánh `preview/recap-2026`, cập nhật 09/12/2026.
 - **Thẻ tính cách úp mặt.** Bấm vào thẻ để lật và xem tính cách ăn trưa của mình.
 - **Lối vào.** Link "Recap 2026" trên thanh menu và banner ở trang chủ, chỉ hiện từ 01/12/2026 đến 31/01/2027.
 - **Đăng nhập rồi quay lại.** Chưa đăng nhập mà mở recap sẽ được đưa tới trang đăng nhập, xong thì quay về đúng recap. Áp dụng cho cả Google và email.
-- **Công cụ nối hồ sơ cho admin (`/admin/link-users`).**
+- **Công cụ nối hồ sơ cho admin (`/admin/link-users`).** Từ 19/12/2026 công cụ này là tab "Nối hồ sơ khách" của trang Quản lý (`/admin`); link cũ tự chuyển sang đó.
   - Chuyển đơn đã đặt bằng tên khách (chọn tên, không đăng nhập) sang tài khoản Google của cùng người đó.
   - Hiện trước số đơn sẽ chuyển và các ngày bị trùng đơn. Có trùng thì không cho nối.
   - Mỗi lần nối được ghi lại trong log server để có thể hoàn tác bằng tay.

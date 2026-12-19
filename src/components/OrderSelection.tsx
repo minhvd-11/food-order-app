@@ -17,9 +17,10 @@ const noteOptions = ["thêm lạc", "nhiều cơm", "ít cơm", "thêm cà"];
 
 export const OrderSelection = () => {
   const {
-    guestName,
-    setGuestName,
-    setShortName,
+    userId,
+    pickUser,
+    newName,
+    setNewName,
     selectedItems,
     toggleItem,
     submitOrder,
@@ -71,14 +72,19 @@ export const OrderSelection = () => {
   // Preselect the signed-in person: a Google account's profile shares its
   // Supabase user id (/api/users no longer returns emails)
   useEffect(() => {
-    if (authUser?.id && users.length > 0 && !guestName) {
-      const matchedUser = users.find((u) => u.id === authUser.id);
-      if (matchedUser) {
-        setGuestName(matchedUser.name);
-        setShortName(matchedUser.shortName || "");
-      }
+    if (authUser?.id && !userId && !newName && users.some((u) => u.id === authUser.id)) {
+      pickUser(authUser.id);
     }
-  }, [authUser?.id, users, guestName, setGuestName, setShortName]);
+  }, [authUser?.id, users, userId, newName, pickUser]);
+
+  // A typed name that a profile already uses: the server refuses it, so point
+  // to the list instead (same case-insensitive match as the server)
+  const typed = newName.trim().toLowerCase();
+  const nameInUse = typed
+    ? users.find(
+        (u) => u.name.trim().toLowerCase() === typed || u.shortName.toLowerCase() === typed,
+      )
+    : undefined;
 
   return (
     <section className="max-w-4xl mx-auto p-6 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md rounded-2xl shadow-xl border border-red-100 dark:border-neutral-800 relative z-10 my-8">
@@ -113,22 +119,13 @@ export const OrderSelection = () => {
           </label>
           <div className="relative">
             <select
-              value={guestName}
-              onChange={(e) => {
-                const selectedName = e.target.value;
-                setGuestName(selectedName);
-                const selectedUser = users.find((u) => u.name === selectedName);
-                if (selectedUser) {
-                  setShortName(selectedUser.shortName);
-                } else {
-                  setShortName(""); // reset if switching to new entry
-                }
-              }}
+              value={userId}
+              onChange={(e) => pickUser(e.target.value)}
               className="w-full h-12 pl-4 pr-10 rounded-xl border border-gray-200 dark:border-neutral-700 focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-white dark:bg-neutral-800 shadow-sm transition-all appearance-none text-gray-700 dark:text-gray-200 cursor-pointer"
             >
               <option value="">--Chọn tên bạn--</option>
               {users.map((user) => (
-                <option key={user.id} value={user.name}>
+                <option key={user.id} value={user.id}>
                   {user.name} ({user.shortName})
                 </option>
               ))}
@@ -152,11 +149,11 @@ export const OrderSelection = () => {
           <input
             type="text"
             placeholder="VD: minh.vd"
-            value={guestName}
-            onChange={(e) => {
-              setGuestName(e.target.value);
-              setShortName(e.target.value);
-            }}
+            value={newName}
+            maxLength={100}
+            onChange={(e) => setNewName(e.target.value)}
+            aria-invalid={!!nameInUse}
+            aria-describedby={nameInUse && !locked ? "new-name-in-use" : undefined}
             className="w-full h-12 pl-4 pr-10 rounded-xl border border-gray-200 dark:border-neutral-700 focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-white dark:bg-neutral-800 shadow-sm transition-all appearance-none text-gray-700 dark:text-gray-200"
           />
         </div>
@@ -172,6 +169,22 @@ export const OrderSelection = () => {
           />
         )}
       </div>
+      {nameInUse && !locked && (
+        <p
+          id="new-name-in-use"
+          className="-mt-2 mb-4 text-sm text-amber-700 dark:text-amber-400"
+        >
+          Tên này đã có trong danh sách ({nameInUse.name} · {nameInUse.shortName}).{" "}
+          <button
+            type="button"
+            onClick={() => pickUser(nameInUse.id)}
+            className="cursor-pointer font-medium underline underline-offset-2"
+          >
+            Chọn tên này
+          </button>{" "}
+          hoặc nhập tên khác.
+        </p>
+      )}
 
       {/* Everything below is ordering UI, dimmed and inert once orders are locked */}
       <div

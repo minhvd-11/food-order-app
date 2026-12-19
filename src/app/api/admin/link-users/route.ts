@@ -50,7 +50,7 @@ export async function POST(req: Request) {
         { status: result.status },
       );
     }
-    return NextResponse.json({ moved: result.moved });
+    return NextResponse.json({ moved: result.moved, shortName: result.shortName });
   } catch (err) {
     console.error("POST /api/admin/link-users error", err);
     return NextResponse.json(

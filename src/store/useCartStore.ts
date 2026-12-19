@@ -7,12 +7,14 @@ type FoodItem = {
 };
 
 interface CartStore {
-  guestName: string;
-  shortName: string;
+  /** A profile picked from the list; the order is booked on it */
+  userId: string;
+  /** Or a typed name, for a new guest profile; the server refuses names in use */
+  newName: string;
   note?: string;
   orderPrice?: number;
-  setGuestName: (name: string) => void;
-  setShortName: (short: string) => void;
+  pickUser: (userId: string) => void;
+  setNewName: (name: string) => void;
   setNote: (note?: string) => void;
   setOrderPrice: (orderPrice: number) => void;
   selectedItems: FoodItem[];
@@ -23,11 +25,12 @@ interface CartStore {
 }
 
 export const useCartStore = create<CartStore>((set, get) => ({
-  guestName: "",
-  shortName: "",
+  userId: "",
+  newName: "",
   note: "",
-  setGuestName: (name) => set({ guestName: name }),
-  setShortName: (short) => set({ shortName: short }),
+  // Picking and typing exclude each other
+  pickUser: (userId) => set({ userId, newName: "" }),
+  setNewName: (newName) => set({ newName, userId: "" }),
   selectedItems: [],
   toggleItem: (item) => {
     const current = get().selectedItems;
@@ -50,7 +53,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
   setOrderPrice: (val?: number) => set({ orderPrice: val }),
 
   submitOrder: async () => {
-    const { guestName, shortName, selectedItems, note, orderPrice } = get();
+    const { userId, newName, selectedItems, note, orderPrice } = get();
 
     const isNoToppingOrder = orderPrice === 10000;
 
@@ -60,7 +63,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
         ? note
         : note + ` suất ${orderPrice}đ`;
 
-    if (!guestName.trim() || !shortName.trim()) {
+    if (!userId && !newName.trim()) {
       toast.warning("Vui lòng chọn tên hoặc nhập tên mới!");
       return;
     }
@@ -79,8 +82,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          name: guestName,
-          shortName,
+          ...(userId ? { userId } : { name: newName.trim() }),
           note: orderNote,
           foodIds: isNoToppingOrder
             ? undefined
@@ -95,7 +97,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
       }
 
       toast.success("🧾 Đơn đã được gửi thành công!");
-      set({ guestName: "", shortName: "", note: "", selectedItems: [] });
+      set({ userId: "", newName: "", note: "", selectedItems: [] });
     } catch (error) {
       toast.error(
         "🚨 Lỗi: " + (error instanceof Error ? error.message : String(error)),

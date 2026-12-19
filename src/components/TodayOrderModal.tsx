@@ -27,9 +27,10 @@ export function TodayOrderModal({
 
   const { user, isAdmin } = useUser();
   const canManageLock = isAdmin;
-  // The server enforces the same rule: admins delete any order, others their own
+  // The server enforces the same rule: admins delete any order, others only
+  // their own, and only until ordering is locked
   const canDelete = (order: FoodOrder) =>
-    isAdmin || (!!user && order.userId === user.id);
+    isAdmin || (!locked && !!user && order.userId === user.id);
 
   useEffect(() => {
     setMounted(true);

@@ -73,6 +73,15 @@ export type SummaryOrder = {
   price: number;
 };
 
+/**
+ * Chat reads "<users/all>" as a mention of everyone and "<url|text>" as a
+ * link under any text, and names and notes come from anyone who orders, signed
+ * in or not. Look-alike angle quotes keep such text readable but inert.
+ */
+export function inertChatText(text: string): string {
+  return text.replace(/</g, "‹").replace(/>/g, "›");
+}
+
 function formatVnd(amount: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(amount)}đ`;
 }
@@ -93,9 +102,9 @@ export function buildLockSummaryText(opts: {
 
   const total = orders.reduce((sum, o) => sum + o.price, 0);
   const lines = orders.map((o, index) => {
-    const items = o.foodNames.join(", ");
-    const note = o.note?.trim() ? ` (${o.note.trim()})` : "";
-    return `${index + 1}. ${o.userName}: ${items}${note}`;
+    const items = o.foodNames.map(inertChatText).join(", ");
+    const note = o.note?.trim() ? ` (${inertChatText(o.note.trim())})` : "";
+    return `${index + 1}. ${inertChatText(o.userName)}: ${items}${note}`;
   });
 
   return [

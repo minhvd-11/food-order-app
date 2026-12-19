@@ -105,7 +105,11 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** Deletes an order: admins may delete any, everyone else only their own */
+/**
+ * Deletes an order. Admins may delete any. Everyone else may delete only their
+ * own order of today, and only until ordering is locked: bills add up the
+ * orders that exist, and after the lock the restaurant already has the list.
+ */
 export async function DELETE(req: NextRequest) {
   const access = await getAccess();
   if (!access) {
@@ -123,17 +127,33 @@ export async function DELETE(req: NextRequest) {
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { userId: true },
+    select: { userId: true, date: true },
   });
   if (!order) {
     return NextResponse.json({ message: "Không tìm thấy đơn" }, { status: 404 });
   }
-  // Profiles of Google accounts share the Supabase user id (syncUserWithPrisma)
-  if (!hasAccess(access.level, "admin") && order.userId !== access.user.id) {
-    return NextResponse.json(
-      { message: "Bạn chỉ có thể xoá đơn của chính mình" },
-      { status: 403 },
-    );
+  if (!hasAccess(access.level, "admin")) {
+    // Profiles of Google accounts share the Supabase user id (syncUserWithPrisma)
+    if (order.userId !== access.user.id) {
+      return NextResponse.json(
+        { message: "Bạn chỉ có thể xoá đơn của chính mình" },
+        { status: 403 },
+      );
+    }
+    const today = orderDay();
+    if (order.date.getTime() !== today.getTime()) {
+      return NextResponse.json(
+        { message: "Chỉ xoá được đơn của hôm nay" },
+        { status: 403 },
+      );
+    }
+    const lock = await prisma.orderLock.findUnique({ where: { date: today } });
+    if (lock) {
+      return NextResponse.json(
+        { message: "Hôm nay đã chốt đơn, liên hệ admin nếu cần huỷ đơn" },
+        { status: 423 },
+      );
+    }
   }
 
   await prisma.$transaction([

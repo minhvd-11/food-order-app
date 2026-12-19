@@ -14,6 +14,9 @@ export function safeNextPath(value: unknown): string {
     return "/";
   }
   if (url.origin !== BASE) return "/";
+  // Dot segments can still resolve to a "//host" path ("/.//evil.com"), which
+  // a redirect would send to another site
+  if (url.pathname.startsWith("//")) return "/";
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

@@ -1,4 +1,4 @@
-// Server only: accounts and their roles for the owner's /admin/roles page.
+// Server only: accounts and their roles for the owner's Phân quyền tab on /admin.
 import { prisma } from "@/lib/prisma";
 import {
   canHoldRole,
