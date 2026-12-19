@@ -10,6 +10,7 @@ import {
   billStatus,
   hasBills,
   paymentCode,
+  qrHiddenReason,
   randomCodeChars,
   type BillRow,
   type BillView,
@@ -106,12 +107,25 @@ async function billPayments(db: Db, billIds: string[]) {
   return byBill;
 }
 
-async function viewOf(bill: {
-  id: string;
-  userId: string;
-  month: string;
-  code: string;
-}) {
+/** Whether people see QR codes for months that are over (off until an admin turns it on) */
+export async function getQrVisible(): Promise<boolean> {
+  const row = await prisma.paymentSetting.findUnique({ where: { id: 1 } });
+  return row?.qrVisible ?? false;
+}
+
+export async function setQrVisible(qrVisible: boolean, adminEmail: string) {
+  const row = await prisma.paymentSetting.upsert({
+    where: { id: 1 },
+    create: { id: 1, qrVisible, updatedBy: adminEmail },
+    update: { qrVisible, updatedBy: adminEmail },
+  });
+  return row.qrVisible;
+}
+
+async function viewOf(
+  bill: { id: string; userId: string; month: string; code: string },
+  qrVisible: boolean,
+) {
   const [user, orders, payments] = await Promise.all([
     prisma.user.findUnique({
       where: { id: bill.userId },
@@ -124,6 +138,7 @@ async function viewOf(bill: {
   const paid = payments.get(bill.id)?.paid ?? 0;
   const remaining = Math.max(due - paid, 0);
   const account = receivingAccount();
+  const qrHidden = qrHiddenReason(bill.month, qrVisible);
 
   const view: BillView = {
     month: bill.month,
@@ -134,13 +149,14 @@ async function viewOf(bill: {
     remaining,
     status: billStatus(due, paid),
     code: bill.code,
+    qrHidden,
     payTo: account && {
       bankName: account.bankName,
       accountNumber: account.accountNumber,
       accountName: account.accountName,
     },
     qrPayload:
-      account && remaining > 0
+      account && !qrHidden && remaining > 0
         ? vietQrPayload({
             bankBin: account.bankBin,
             accountNumber: account.accountNumber,
@@ -158,23 +174,24 @@ async function viewOf(bill: {
  */
 export async function loadMyBill(userId: string, month: string) {
   if (!hasBills(month)) return null;
-  const existing = await prisma.monthlyBill.findUnique({
-    where: billKey(userId, month),
-  });
+  const [existing, qrVisible] = await Promise.all([
+    prisma.monthlyBill.findUnique({ where: billKey(userId, month) }),
+    getQrVisible(),
+  ]);
   if (existing) {
-    const view = await viewOf(existing);
+    const view = await viewOf(existing, qrVisible);
     return view.due > 0 || view.paid > 0 ? view : null;
   }
 
   const orders = await monthOrders(prisma, month, [userId]);
   if (!orders.get(userId)?.meals) return null;
-  return viewOf(await ensureBill(userId, month));
+  return viewOf(await ensureBill(userId, month), qrVisible);
 }
 
 /** The bill behind a public /pay/<token> link, or null */
 export async function loadBillByToken(token: string) {
   const bill = await prisma.monthlyBill.findUnique({ where: { token } });
-  return bill ? viewOf(bill) : null;
+  return bill ? viewOf(bill, await getQrVisible()) : null;
 }
 
 /**

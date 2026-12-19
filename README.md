@@ -197,10 +197,31 @@ The `role` column comes from the migration `prisma/migrations/20261213000000_add
 
 Each person gets one bill per month, from December 2026 on (`FIRST_BILL_MONTH` in `src/lib/payments.ts`). What a bill owes is always the sum of that month's orders; only payments are stored (`MonthlyBill`, `Payment`).
 
-- **People** see their bill with a VietQR code on `/account`. Guests, who never sign in, use the bill's own link, `/pay/<token>`.
-- **Admins** see who has paid on `/manage`. They can copy each person's link, copy a list of everyone who still owes money (to paste in the lunch chat), and record a payment by hand (cash, or a transfer checked in the bank app). They can also undo it.
-- **Transfer content** is the bill's payment code, e.g. `COM2612K7Q2`: `COM`, the month as `yyMM`, then 4 random characters. Automatic matching with SePay (not built yet) needs the payment-code rule *prefix `COM`, suffix of exactly 8 letters and digits*.
+- **People** see their bill for each month, with a VietQR code, on `/account`. Guests, who never sign in, use the bill's own link, `/pay/<token>`.
+- **QR codes show only for months that are over, and only while an admin has them on**: the switch "Hiện mã QR thanh toán" on `/manage` (`PaymentSetting`, off by default). The month in progress shows a running total instead.
+- **Admins** see who has paid on `/manage`:
+  - copy each person's link;
+  - copy a list of everyone who still owes money for a finished month, to paste in the lunch chat;
+  - record a payment by hand (cash, or a transfer checked in the bank app), and undo it.
+- **Transfer content** is the bill's payment code, e.g. `LUNCH2612K7Q2`: `LUNCH`, the month as `yyMM`, then 4 random characters.
 - The QR payload is built in `src/lib/vietqr.ts`, so no outside QR service sees names or amounts.
+
+### Automatic confirmation (SePay)
+
+SePay watches the lunch account and posts every incoming transfer to `POST /api/payments/sepay` (`src/lib/sepay.ts`). A transfer is stored once per SePay id (`BankTransfer`). When its content holds a payment code, it counts towards that bill whatever the amount. The rest wait on `/manage` → "Chuyển khoản qua SePay", where an admin gives them to a person or sets them aside. The same panel counts this month's incoming transfers against SePay's free plan (50/month) and turns amber at 45.
+
+There is no automatic reconciliation through SePay's API: its transactions have different ids from the webhook's, so matching them could count a transfer twice. If a delivery still fails after SePay's ~33 minutes of retries, replay it from SePay's dashboard (same id, so it is stored once), or record it by hand.
+
+Setup on my.sepay.vn:
+1. Link the MB account (Ngân hàng → Thêm tài khoản).
+2. Payment-code rule (Cấu hình công ty → Cấu trúc mã thanh toán): prefix `LUNCH`, suffix 8–8 characters, letters and digits. The app also reads codes from the content itself.
+3. Webhook (Webhooks → Thêm webhook):
+   - URL `https://<site>/api/payments/sepay`, transaction type: tiền vào, account: the lunch account;
+   - authentication **HMAC-SHA256**: put its Secret Key in `SEPAY_WEBHOOK_SECRET`;
+   - content type JSON;
+   - turn on "Tự động gửi lại khi server trả lỗi".
+   - Do not filter by payment code: the panel needs every transfer.
+4. "Gửi thử" should answer `{"success": true}`. The test call is ignored, so nothing is stored.
 
 Environment (server only):
 
@@ -210,8 +231,10 @@ Environment (server only):
 | `PAYMENT_ACCOUNT_NAME` | no | Account holder, shown next to the QR code |
 | `PAYMENT_BANK_BIN` | no | NAPAS bank BIN, default `970422` (MB Bank) |
 | `PAYMENT_BANK_NAME` | no | Default `MB Bank` |
+| `SEPAY_WEBHOOK_SECRET` | for SePay | Secret Key of the HMAC-SHA256 webhook |
+| `SEPAY_WEBHOOK_API_KEY` | no | Instead of HMAC, if the webhook uses "API Key" authentication |
 
-The tables come from `prisma/migrations/20261218000000_add_monthly_bill`. **Push them before deploying**, because linking a guest profile now also moves its bills. `prisma db push` skips the migration's RLS lines, so after the push also run `ALTER TABLE "MonthlyBill" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Payment" ENABLE ROW LEVEL SECURITY;`.
+The tables come from `prisma/migrations/20261218000000_add_monthly_bill` and `20261219000000_add_sepay_transfers`. **Push them before deploying**: linking a guest profile moves its bills, and the pages read the new tables. `prisma db push` skips the migrations' RLS lines and the COM→LUNCH code rename, so run those with `prisma db execute` after the push.
 
 ## Deployment
 

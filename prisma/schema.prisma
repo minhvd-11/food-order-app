@@ -33,13 +33,13 @@ enum Role {
 }
 
 model User {
-  id          String      @id
+  id          String        @id
   name        String
-  shortName   String      @unique
-  email       String?     @unique
+  shortName   String        @unique
+  email       String?       @unique
   avatarUrl   String?
-  role        Role        @default(USER)
-  createdAt   DateTime    @default(now())
+  role        Role          @default(USER)
+  createdAt   DateTime      @default(now())
   orders      Order[]
   recapWishes RecapWish[]
   bills       MonthlyBill[]
@@ -109,7 +109,7 @@ model MonthlyBill {
   id        String    @id @default(cuid())
   userId    String
   month     String
-  /// Transfer content and bank payment code, e.g. COM2612K7Q2 (src/lib/payments.ts)
+  /// Transfer content and bank payment code, e.g. LUNCH2612K7Q2 (src/lib/payments.ts)
   code      String    @unique
   /// Secret part of the public /pay/<token> link, for people who never sign in
   token     String    @unique
@@ -130,15 +130,49 @@ enum PaymentSource {
 
 /// Money counted towards a bill. What a bill has received is the sum of these.
 model Payment {
-  id        String        @id @default(cuid())
-  billId    String
-  amount    Int
-  source    PaymentSource
-  /// Who recorded a MANUAL payment
-  createdBy String?
-  createdAt DateTime      @default(now())
+  id             String        @id @default(cuid())
+  billId         String
+  amount         Int
+  source         PaymentSource
+  /// Who recorded a MANUAL payment, or matched a BANK one by hand
+  createdBy      String?
+  createdAt      DateTime      @default(now())
+  /// The transfer a BANK payment came from: a transfer counts at most once
+  bankTransferId String?       @unique
   /// No cascade either: a bill with payments cannot be deleted by mistake
-  bill      MonthlyBill   @relation(fields: [billId], references: [id])
+  bill           MonthlyBill   @relation(fields: [billId], references: [id])
+  bankTransfer   BankTransfer? @relation(fields: [bankTransferId], references: [id])
 
   @@index([billId])
+}
+
+/// An incoming transfer to the lunch account, as SePay's webhook reported it.
+/// Kept whether or not its content held a payment code, so an admin can match
+/// the rest by hand (src/lib/prisma/bankTransfers.ts).
+model BankTransfer {
+  id            String   @id @default(cuid())
+  /// SePay's transaction id (a number, kept as text): the same on every retry
+  /// and replay, so a transfer is stored once
+  sepayId       String   @unique
+  amount        Int
+  content       String
+  /// The bank's reference (referenceCode), when it gives one
+  reference     String?
+  transferredAt DateTime
+  /// An admin decided it is not lunch money
+  dismissed     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  payment       Payment?
+
+  @@index([transferredAt])
+}
+
+/// Payment settings: a single row (id 1).
+model PaymentSetting {
+  id        Int      @id @default(1)
+  /// Whether people see QR codes for months that have ended. The month in
+  /// progress never shows one, whatever this says.
+  qrVisible Boolean  @default(false)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess } from "@/lib/auth/access";
 import { isMonthKey } from "@/lib/payments";
-import { loadMonthBills, setManualPaid } from "@/lib/prisma/bills";
+import {
+  getQrVisible,
+  loadMonthBills,
+  setManualPaid,
+} from "@/lib/prisma/bills";
 
 export const dynamic = "force-dynamic";
 
-/** Everyone's bill for ?month=yyyy-MM, for the admin stats page */
+/** Everyone's bill for ?month=yyyy-MM, and whether QR codes are on */
 export async function GET(req: NextRequest) {
   const access = await requireApiAccess("admin");
   if (access instanceof NextResponse) return access;
@@ -20,7 +24,10 @@ export async function GET(req: NextRequest) {
 
   try {
     return NextResponse.json(
-      { bills: await loadMonthBills(month) },
+      {
+        bills: await loadMonthBills(month),
+        qrVisible: await getQrVisible(),
+      },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (err) {

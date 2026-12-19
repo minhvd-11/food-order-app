@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
 import { toDataURL } from "qrcode";
-import { CheckCircle2, Copy, Download, Landmark } from "lucide-react";
+import { CheckCircle2, Clock, Copy, Download, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card } from "@/components/ui";
 import {
@@ -73,7 +72,13 @@ export function PaymentCard({ bill }: { bill: BillView }) {
             {owedNote}
           </p>
         </div>
-        <BillStatusBadge status={bill.status} />
+        {bill.qrHidden === "month-not-over" && bill.status !== "paid" ? (
+          <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground ring-1 ring-border ring-inset">
+            Chưa hết tháng
+          </span>
+        ) : (
+          <BillStatusBadge status={bill.status} />
+        )}
       </div>
 
       {bill.status === "paid" ? (
@@ -90,6 +95,15 @@ export function PaymentCard({ bill }: { bill: BillView }) {
               </p>
             )}
           </div>
+        </div>
+      ) : bill.qrHidden ? (
+        <div className="flex items-start gap-3 px-4 py-4 text-sm text-muted-foreground">
+          <Clock className="mt-0.5 size-5 shrink-0" />
+          <p>
+            {bill.qrHidden === "month-not-over"
+              ? `Tạm tính ${formatVnd(bill.remaining)}. Tháng chưa kết thúc nên chưa có mã QR, số tiền còn tăng nếu bạn đặt thêm.`
+              : `Còn ${formatVnd(bill.remaining)}. Admin chưa mở thanh toán, khi mở bạn sẽ thấy mã QR ở đây.`}
+          </p>
         </div>
       ) : bill.payTo && bill.qrPayload ? (
         <TransferDetails
@@ -121,7 +135,6 @@ function TransferDetails({
 }) {
   const [qr, setQr] = useState<{ payload: string; src: string } | null>(null);
   const src = qr?.payload === qrPayload ? qr.src : null;
-  const monthInProgress = bill.month === format(new Date(), "yyyy-MM");
 
   useEffect(() => {
     let cancelled = false;
@@ -197,8 +210,6 @@ function TransferDetails({
         trong app). Chuyển tay thì giữ đúng nội dung{" "}
         <span className="font-medium text-foreground">{bill.code}</span> để tiền
         được ghi cho bạn.
-        {monthInProgress &&
-          " Tháng chưa hết nên số tiền còn tăng nếu bạn đặt thêm."}
       </p>
     </>
   );

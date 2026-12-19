@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { Button, Card, Input } from "@/components/ui";
 import { BillStatusBadge, copyText } from "@/components/PaymentCard";
 import { MonthStepper } from "@/components/MonthStepper";
+import { BankTransfers } from "./bank-transfers";
+import { QrSwitch } from "./qr-switch";
 import {
   EmptyState,
   PageBackground,
@@ -23,7 +25,7 @@ import {
   PageSkeleton,
   StatTile,
 } from "@/components/PageLayout";
-import { hasBills, payPath, type BillRow } from "@/lib/payments";
+import { hasBills, monthEnded, payPath, type BillRow } from "@/lib/payments";
 import { cn, fetchJson, formatVnd } from "@/lib/utils";
 
 type SummaryItem = {
@@ -62,6 +64,8 @@ export default function ManageStats() {
     /** null for months without bills, or when they failed to load */
     bills: BillRow[] | null;
     billsFailed: boolean;
+    /** Whether people see QR codes for months that are over */
+    qrVisible: boolean;
   } | null>(null);
   const [savingBill, setSavingBill] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -76,11 +80,14 @@ export default function ManageStats() {
     const controller = new AbortController();
     // Payment status is extra: when it fails to load, the stats still show
     const bills = hasBills(monthKey)
-      ? fetchJson<{ bills?: BillRow[] }>(
+      ? fetchJson<{ bills?: BillRow[]; qrVisible?: boolean }>(
           `/api/payments/bills?month=${monthKey}`,
           controller.signal,
         ).then(
-          (json) => json.bills ?? [],
+          (json) => ({
+            bills: json.bills ?? [],
+            qrVisible: json.qrVisible ?? false,
+          }),
           () => "failed" as const,
         )
       : null;
@@ -95,8 +102,9 @@ export default function ManageStats() {
         setData({
           month: monthKey,
           summary: json.summary ?? [],
-          bills: bills === "failed" ? null : bills,
+          bills: bills === "failed" ? null : (bills?.bills ?? null),
           billsFailed: bills === "failed",
+          qrVisible: bills && bills !== "failed" ? bills.qrVisible : false,
         }),
       )
       .catch(() => {
@@ -164,6 +172,8 @@ export default function ManageStats() {
   const dataMonthLabel = data?.month.split("-").reverse().join("/");
 
   const bills = data?.bills ?? null;
+  // Links show a QR code only for a month that is over, with QR codes on
+  const canCollect = !!data?.qrVisible && !!data && monthEnded(data.month);
   const billsByUser = new Map(bills?.map((bill) => [bill.userId, bill]));
   const collected = bills?.reduce((sum, bill) => sum + bill.paid, 0) ?? 0;
   const paidCount = bills?.filter((bill) => bill.status === "paid").length ?? 0;
@@ -258,6 +268,15 @@ export default function ManageStats() {
                 )}
               </div>
 
+              {bills && (
+                <QrSwitch
+                  qrVisible={data.qrVisible}
+                  onSaved={(qrVisible) =>
+                    setData((current) => current && { ...current, qrVisible })
+                  }
+                />
+              )}
+
               {data.billsFailed && (
                 <p className="text-sm text-muted-foreground">
                   Không tải được trạng thái thanh toán, tải lại trang để thử
@@ -275,7 +294,14 @@ export default function ManageStats() {
                         size="sm"
                         className="shrink-0 border-input"
                         onClick={copyUnpaidList}
-                        title="Chép tên, số tiền còn thiếu và link thanh toán của những người chưa trả đủ"
+                        disabled={!canCollect}
+                        title={
+                          canCollect
+                            ? "Chép tên, số tiền còn thiếu và link thanh toán của những người chưa trả đủ"
+                            : monthEnded(data.month)
+                              ? "Bật hiện mã QR trước: khi tắt, link không có mã QR"
+                              : "Tháng chưa kết thúc nên link chưa có mã QR"
+                        }
                       >
                         <ClipboardList />
                         Chép DS chưa trả
@@ -442,6 +468,17 @@ export default function ManageStats() {
                   </tbody>
                 </table>
               </Card>
+
+              {bills && (
+                <BankTransfers
+                  month={data.month}
+                  bills={bills}
+                  names={
+                    new Map(summary.map((row) => [row.userId, row.userName]))
+                  }
+                  onChanged={() => setReloadKey((key) => key + 1)}
+                />
+              )}
             </>
           )}
         </div>
